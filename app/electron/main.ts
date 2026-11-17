@@ -7,6 +7,7 @@ import { EVENTS, type Shortcut } from "./ipc";
 import { PtyManager } from "./pty";
 import { NotificationCenter } from "./notifications";
 import { NotifyServer, socketPathFor } from "./notify-server";
+import { somLigado, somPara, toca } from "./notify-sound";
 import { Store } from "./store";
 import { WindowManager } from "./windows";
 
@@ -72,9 +73,13 @@ function anunciar(id: string): void {
   sincronizaFlutuante(counts);
   // Badge do dock só existe no macOS e no Linux.
   if (process.platform !== "win32") app.setBadgeCount(counts.total);
+  // O som é nosso, não do sistema: ele distingue pergunta de turno terminado.
+  // Toca com o app focado também, que é quando o aviso nativo não aparece.
+  if (n) toca(somPara(n), { ligado: somLigado(store?.get("settings")), plataforma: process.platform });
   // Dentro do app o painel e o badge bastam. Fora dele, o macOS avisa.
+  // `silent` sempre: o som acima já tocou, dois seriam um atropelo.
   if (n && !windows.main?.isFocused() && Notification.isSupported()) {
-    const aviso = new Notification({ title: n.title, body: n.body ?? "", silent: n.level === "info" });
+    const aviso = new Notification({ title: n.title, body: n.body ?? "", silent: true });
     aviso.on("click", () => {
       windows.main?.show();
       windows.main?.focus();

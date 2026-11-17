@@ -26,6 +26,8 @@
     "theme": "Tema",
     "themeDark": "Escuro",
     "themeLight": "Claro",
+    "notificationSounds": "Som ao chegar aviso",
+    "notificationSoundsHint": "Toca um som a cada aviso novo. Pergunta, turno terminado e pedido de atenção têm sons diferentes. Usa só os sons do macOS.",
     "language": "Idioma",
     "save": "Salvar",
     "saved": "Salvo"

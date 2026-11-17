@@ -120,6 +120,17 @@ export default function TerminalTab() {
           <option value="light">Light</option>
         </select>
       </label>
+      {/* Som do aviso novo. Ausente nas configurações vale como ligado, por isso
+          a comparação é com `false` e não com `true`. */}
+      <label className="settings-check">
+        <input
+          type="checkbox"
+          checked={draft.notification_sounds !== false}
+          onChange={(e) => patch({ notification_sounds: e.target.checked })}
+        />
+        {t("terminal.notificationSounds")}
+      </label>
+      <span className="settings-hint">{t("terminal.notificationSoundsHint")}</span>
       <label>
         {t("terminal.language")}
         <select value={draft.language} onChange={(e) => patch({ language: e.target.value as Language })}>

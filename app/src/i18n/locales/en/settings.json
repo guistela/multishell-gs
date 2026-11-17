@@ -26,6 +26,8 @@
     "theme": "Theme",
     "themeDark": "Dark",
     "themeLight": "Light",
+    "notificationSounds": "Sound on new notification",
+    "notificationSoundsHint": "Plays a sound for every new notification. Question, turn finished and attention each get a different sound. Uses macOS system sounds only.",
     "language": "Language",
     "save": "Save",
     "saved": "Saved"

@@ -62,3 +62,19 @@ describe("TerminalTab", () => {
     await waitFor(() => expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ shell: "/bin/bash" })));
   });
 });
+
+describe("TerminalTab — som dos avisos", () => {
+  it("vem marcado quando a configuração não diz nada", () => {
+    render(<TerminalTab />);
+    expect(screen.getByRole("checkbox", { name: /som/i })).toBeChecked();
+  });
+
+  it("desmarcar e salvar grava false", async () => {
+    saveSettings.mockClear();
+    render(<TerminalTab />);
+    fireEvent.click(screen.getByRole("checkbox", { name: /som/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ notification_sounds: false })));
+  });
+});

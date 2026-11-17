@@ -38,6 +38,8 @@ export interface SpawnPlan {
 export interface TerminalSettings {
   shell: string | null; default_cwd: string | null;
   font_family: string; font_size: number; theme: string; language: "pt-BR" | "en";
+  /** Som ao chegar aviso novo. Ausente = ligado. Só `false` silencia. */
+  notification_sounds?: boolean;
 }
 
 export interface Session {
