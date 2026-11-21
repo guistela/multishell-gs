@@ -81,9 +81,14 @@ function resumoDaFerramenta(nome, entrada) {
   return texto.length > MAX_RESUMO ? texto.slice(0, MAX_RESUMO) + "..." : texto;
 }
 
+// Modo em que o Claude Code ja decidiu sozinho. Perguntar aqui seria desfazer
+// a escolha de quem abriu a sessao em bypass.
+const MODOS_SEM_PERGUNTA = ["bypassPermissions"];
+
 /** Pergunta no painel e devolve a decisao ao Claude Code.
  *  Sem decisao nossa ele segue o fluxo normal e pergunta no terminal. */
 function pedePermissao(dados) {
+  if (MODOS_SEM_PERGUNTA.indexOf(String(dados.permission_mode || "")) !== -1) return;
   const nome = String(dados.tool_name || "ferramenta");
   const req = {
     op: "ask",

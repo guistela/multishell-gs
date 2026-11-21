@@ -9,7 +9,7 @@ import { NotificationCenter } from "./notifications";
 import { NotifyServer, socketPathFor } from "./notify-server";
 import { somLigado, somPara, toca } from "./notify-sound";
 import { Store } from "./store";
-import { WindowManager } from "./windows";
+import { telaPreferida, WindowManager } from "./windows";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const isMac = process.platform === "darwin";
@@ -60,7 +60,7 @@ function spaceDaSessao(sessionId: string): string | null {
 
 /** A flutuante existe só enquanto alguma pergunta espera resposta. */
 function sincronizaFlutuante(counts: { pending: number }): void {
-  if (counts.pending > 0) windows.openFloater();
+  if (counts.pending > 0) windows.openFloater(telaPreferida(store?.get("settings")));
   else windows.closeFloater();
 }
 

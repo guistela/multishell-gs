@@ -41,6 +41,25 @@ export function floaterBounds(workArea: { x: number; y: number; width: number; h
   };
 }
 
+/** Uma tela, do pouco que a janela flutuante precisa saber. */
+export interface TelaAlvo {
+  id: number;
+  workArea: { x: number; y: number; width: number; height: number };
+}
+
+/** Tela onde a pergunta aparece. Monitor desligado ou id que não existe mais
+ *  caem na principal: pergunta escondida é pergunta perdida. */
+export function escolheDisplay<T extends TelaAlvo>(todas: T[], preferido: number | null | undefined, principal: T): T {
+  if (preferido == null) return principal;
+  return todas.find((d) => d.id === preferido) ?? principal;
+}
+
+/** Monitor escolhido nas configurações. Ausente ou estranho = principal. */
+export function telaPreferida(settings: unknown): number | null {
+  const v = (settings as { notification_display?: unknown } | null)?.notification_display;
+  return typeof v === "number" ? v : null;
+}
+
 export class WindowManager {
   main: BrowserWindow | null = null;
   readonly detached = new Map<string, BrowserWindow>();
@@ -160,12 +179,14 @@ export class WindowManager {
    *  Ela não pode roubar o foco: `showInactive` em vez de `show`. E fica sobre
    *  tudo, inclusive sobre app em tela cheia, senão não dá para responder
    *  "quando eu puder" sem trocar de janela primeiro. */
-  openFloater(): BrowserWindow {
+  openFloater(displayId?: number | null): BrowserWindow {
     const atual = this.floater;
     if (atual && !atual.isDestroyed()) return atual;
 
+    const principal = screen.getPrimaryDisplay();
+    const tela = escolheDisplay(screen.getAllDisplays(), displayId, principal);
     const win = new BrowserWindow({
-      ...floaterBounds(screen.getPrimaryDisplay().workArea),
+      ...floaterBounds(tela.workArea),
       title: "Multishell",
       show: false,
       frame: false,

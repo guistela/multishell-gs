@@ -35,11 +35,18 @@ export interface SpawnPlan {
   secret_keys: string[];
 }
 
+/** Um monitor ligado. Vem do main por `display_options`. */
+export interface DisplayOption {
+  id: number; primary: boolean; width: number; height: number;
+}
+
 export interface TerminalSettings {
   shell: string | null; default_cwd: string | null;
   font_family: string; font_size: number; theme: string; language: "pt-BR" | "en";
   /** Som ao chegar aviso novo. Ausente = ligado. Só `false` silencia. */
   notification_sounds?: boolean;
+  /** Monitor da janela de perguntas. `null` = a tela principal. */
+  notification_display?: number | null;
 }
 
 export interface Session {

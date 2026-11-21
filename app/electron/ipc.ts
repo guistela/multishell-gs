@@ -39,6 +39,7 @@ export const COMMANDS = [
   "window_role",
   "default_shell",
   "shell_options",
+  "display_options",
   "update_check",
   "update_ignore",
   "update_open",

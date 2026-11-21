@@ -60,10 +60,10 @@ const { FakeBrowserWindow, created } = vi.hoisted(() => {
 const tela = { workArea: { x: 0, y: 25, width: 1440, height: 875 } };
 vi.mock("electron", () => ({
   BrowserWindow: FakeBrowserWindow,
-  screen: { getPrimaryDisplay: () => tela, getDisplayNearestPoint: () => tela },
+  screen: { getPrimaryDisplay: () => tela, getAllDisplays: () => [tela], getDisplayNearestPoint: () => tela },
 }));
 
-import { FLOATER_MARGIN, FLOATER_SIZE, WindowManager, floaterBounds } from "../windows";
+import { FLOATER_MARGIN, FLOATER_SIZE, WindowManager, escolheDisplay, floaterBounds, telaPreferida } from "../windows";
 
 const opts = { preload: "/p/index.cjs", indexHtml: "/r/index.html" };
 
@@ -178,6 +178,45 @@ describe("janela flutuante das perguntas", () => {
       y: 25 + 875 - FLOATER_SIZE.height - FLOATER_MARGIN,
       width: FLOATER_SIZE.width,
       height: FLOATER_SIZE.height,
+    });
+  });
+
+  // Eu escolho em qual monitor a pergunta aparece. Monitor desligado não pode
+  // esconder a pergunta: nesse caso ela volta para a tela principal.
+  describe("escolheDisplay", () => {
+    const a = { id: 1, workArea: { x: 0, y: 0, width: 1440, height: 900 } };
+    const b = { id: 2, workArea: { x: 1440, y: 0, width: 2560, height: 1400 } };
+
+    it("sem preferência usa a tela principal", () => {
+      expect(escolheDisplay([a, b], null, a).id).toBe(1);
+    });
+
+    it("usa o monitor escolhido", () => {
+      expect(escolheDisplay([a, b], 2, a).id).toBe(2);
+    });
+
+    it("monitor que sumiu cai na principal", () => {
+      expect(escolheDisplay([a], 2, a).id).toBe(1);
+    });
+
+    it("lista vazia ainda devolve a principal", () => {
+      expect(escolheDisplay([], 2, a).id).toBe(1);
+    });
+  });
+
+  describe("telaPreferida", () => {
+    it("sem configuração é null: vale a principal", () => {
+      expect(telaPreferida(null)).toBeNull();
+      expect(telaPreferida({})).toBeNull();
+    });
+
+    it("lê o id do monitor", () => {
+      expect(telaPreferida({ notification_display: 69733382 })).toBe(69733382);
+    });
+
+    it("valor que não é número vira null", () => {
+      expect(telaPreferida({ notification_display: "2" })).toBeNull();
+      expect(telaPreferida({ notification_display: null })).toBeNull();
     });
   });
 

@@ -1,6 +1,6 @@
 // Handlers dos commands do contrato. `createHandlers` é puro (testável sem electron);
 // `registerHandlers` liga cada um em `ipcMain.handle`.
-import { app, ipcMain, net, shell, dialog, clipboard, BrowserWindow, type WebContents } from "electron";
+import { app, ipcMain, net, screen, shell, dialog, clipboard, BrowserWindow, type WebContents } from "electron";
 import { dirname, isAbsolute, join } from "node:path";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { COMMANDS, EVENTS, type Command, type StoreChangedEvent, type WindowRole } from "./ipc";
@@ -545,6 +545,18 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       default: defaultShell(),
       git_bash: process.platform === "win32" ? findGitBash(process.env) : null,
     }),
+
+    /** Monitores do seletor de "onde aparece a pergunta". O rótulo traz o
+     *  tamanho porque o id sozinho não diz nada a quem olha. */
+    display_options: () => {
+      const principal = screen.getPrimaryDisplay().id;
+      return screen.getAllDisplays().map((d) => ({
+        id: d.id,
+        primary: d.id === principal,
+        width: d.size.width,
+        height: d.size.height,
+      }));
+    },
 
     /** Erros do renderer chegam aqui e saem no terminal do `electron-vite dev`. */
     log_front: ({ level, message }) => {

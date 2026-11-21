@@ -1,4 +1,5 @@
 import { bridge, invoke, type PtyExit } from "../../bridge";
+import type { DisplayOption } from "../../types";
 
 export type { PtyExit };
 
@@ -39,6 +40,8 @@ export const pty = {
   defaultShell: () => invoke<string>("default_shell"),
   /** Shell padrão do SO e bash.exe do Git (só Windows). */
   shellOptions: () => invoke<ShellOptions | undefined>("shell_options"),
+  /** Monitores ligados agora, para o seletor das perguntas. */
+  displayOptions: () => invoke<DisplayOption[] | undefined>("display_options"),
   /** Síncrono: devolve o unsubscribe. */
   onOutput: (sessionId: string, cb: (bytes: Uint8Array) => void): (() => void) => bridge().onPtyOutput(sessionId, cb),
   onExit: (cb: (exit: PtyExit) => void): (() => void) => bridge().onPtyExit(cb),

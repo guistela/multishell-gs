@@ -78,3 +78,37 @@ describe("TerminalTab — som dos avisos", () => {
       expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ notification_sounds: false })));
   });
 });
+
+describe("TerminalTab — monitor das perguntas", () => {
+  const monitores = [
+    { id: 1, primary: true, width: 1440, height: 900 },
+    { id: 2, primary: false, width: 2560, height: 1440 },
+  ];
+
+  it("lista os monitores e salva o escolhido", async () => {
+    invokeMock.mockImplementation(async (cmd: string) => (cmd === "display_options" ? monitores : undefined));
+    saveSettings.mockClear();
+    render(<TerminalTab />);
+
+    const select = await screen.findByRole("combobox", { name: /monitor/i });
+    await waitFor(() => expect(screen.getByRole("option", { name: /2560/ })).toBeInTheDocument());
+
+    fireEvent.change(select, { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ notification_display: 2 })));
+  });
+
+  it("voltar para a principal grava null", async () => {
+    invokeMock.mockImplementation(async (cmd: string) => (cmd === "display_options" ? monitores : undefined));
+    saveSettings.mockClear();
+    render(<TerminalTab />);
+
+    const select = await screen.findByRole("combobox", { name: /monitor/i });
+    fireEvent.change(select, { target: { value: "2" } });
+    fireEvent.change(select, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ notification_display: null })));
+  });
+});
