@@ -142,5 +142,8 @@
     "noResults": "No terminals or spaces found for \"{{query}}\"",
     "hint": "Navigate with ↑ ↓ and press Enter to open",
     "empty": "Type to search by terminal name, directory, space or provider"
+  },
+  "agents": {
+    "open": "Agents"
   }
 }

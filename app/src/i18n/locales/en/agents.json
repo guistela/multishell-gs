@@ -1,0 +1,12 @@
+{
+  "title": "Agents at work",
+  "refresh": "Refresh",
+  "close": "Close",
+  "loading": "reading transcripts…",
+  "empty": "No subagent in the current selection.",
+  "running": "{{n}} running",
+  "noSignal": "no signal for {{tempo}}",
+  "filters": { "all": "All", "space": "Space", "project": "Project", "status": "Status" },
+  "status": { "rodando": "running", "concluido": "done", "falhou": "failed" },
+  "col": { "status": "Status", "project": "Project", "type": "Agent", "task": "Task", "calls": "Calls", "time": "Duration" }
+}

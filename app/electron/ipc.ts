@@ -40,6 +40,7 @@ export const COMMANDS = [
   "default_shell",
   "shell_options",
   "display_options",
+  "agent_activity",
   "update_check",
   "update_ignore",
   "update_open",

@@ -94,3 +94,43 @@ export interface NotifyCounts {
   bySession: Record<string, number>;
   bySpace: Record<string, number>;
 }
+
+
+/** Painel dos subagentes. Espelha `electron/agent-activity.ts`. */
+export type StatusAgente = "rodando" | "concluido" | "falhou";
+
+export interface UsoDeFerramenta { chave: string; total: number }
+
+export interface SubagenteCompleto {
+  id: string;
+  agente_id: string | null;
+  espaco: string;
+  projeto: string;
+  sessao: string;
+  tipo: string;
+  tarefa: string;
+  branch: string | null;
+  inicio: string;
+  fim: string | null;
+  status: StatusAgente;
+  duracao_ms: number | null;
+  /** Ferramentas que ele chamou. `null` = sem transcript próprio. */
+  chamadas: number | null;
+  ultimo_sinal: string | null;
+  ferramentas: UsoDeFerramenta[];
+}
+
+export interface Fatia { chave: string; total: number; rodando: number; concluido: number; falhou: number }
+
+export interface AgentActivity {
+  subagentes: SubagenteCompleto[];
+  geradoEm: string;
+  arquivos: number;
+  lidos: number;
+  resumo: {
+    totais: { total: number; rodando: number; concluido: number; falhou: number };
+    porProjeto: Fatia[];
+    porEspaco: Fatia[];
+    porTipo: Fatia[];
+  };
+}

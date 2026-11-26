@@ -11,6 +11,8 @@ import { buildExport, mergeImport, parseExport, type TransferData } from "./sett
 import { PtyManager, defaultShell, type PtySender, type SpawnRequest } from "./pty";
 import { commandLine, normalizeProvider, presets, resumeLine, type Provider } from "./provider";
 import { dedupePathList, defaultSpaces, makeDirectoryName, realHome, secretEnvKeys, spaceRoot, spawnPlanFor, type Space } from "./space";
+import { varre, type CacheDeVarredura } from "./agent-scan";
+import { resumo } from "./agent-activity";
 import { secretDelete, secretGetValue, secretSet } from "./secrets";
 import { migrateFromSwift } from "./migration";
 import type { WindowManager } from "./windows";
@@ -41,6 +43,9 @@ export const MCP_STORE = "mcp-servers";
 export const PROVIDERS_STORE = "providers";
 export const LAYOUTS_STORE = "workspace-layouts";
 export const SETTINGS_STORE = "settings";
+/** Cache da varredura dos transcripts. Sem ele a primeira leitura volta a
+ *  custar meio minuto a cada abertura do painel. */
+export const AGENT_CACHE_STORE = "agent-activity-cache";
 /** Notificações dos agentes. Sobrevive ao fechar o app: o que perdi continua lá. */
 export const NOTIFICATIONS_STORE = "notifications";
 
@@ -114,6 +119,8 @@ export function createHandlers(deps: HandlerDeps): Handlers {
   };
 
   const notifications = deps.notifications;
+  /** Vive enquanto o app vive. Hidratado do disco na primeira chamada. */
+  let cacheDeAgentes: CacheDeVarredura | null = null;
 
   /** Grava o painel em disco e avisa todas as janelas. Uma coisa só, um lugar só. */
   const notifyChanged = (): void => {
@@ -545,6 +552,26 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       default: defaultShell(),
       git_bash: process.platform === "win32" ? findGitBash(process.env) : null,
     }),
+
+    /** Painel dos subagentes: quem trabalha em qual projeto e como está.
+     *  Lê os transcripts que o Claude Code já grava. Nada sai da máquina.
+     *  A primeira varredura é cara (são GB no disco); o cache em disco faz as
+     *  seguintes lerem só o que mudou. */
+    agent_activity: async ({ dias }) => {
+      const raizes = loadSpaces().flatMap((space) => {
+        if (!space.directory_name) return [];
+        return [{
+          espaco: space.name,
+          projectsDir: join(spaceRoot(space), "providers", "claude-code", "projects"),
+        }];
+      });
+      const cache = cacheDeAgentes ?? (cacheDeAgentes = new Map(
+        Object.entries(store.get<Record<string, never>>(AGENT_CACHE_STORE) ?? {}),
+      ) as CacheDeVarredura);
+      const r = await varre(raizes, { dias: typeof dias === "number" ? dias : undefined, cache });
+      if (r.lidos > 0) store.set(AGENT_CACHE_STORE, Object.fromEntries(cache));
+      return { ...r, resumo: resumo(r.subagentes) };
+    },
 
     /** Monitores do seletor de "onde aparece a pergunta". O rótulo traz o
      *  tamanho porque o id sozinho não diz nada a quem olha. */
