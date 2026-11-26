@@ -17,9 +17,15 @@ const resposta = (subagentes: unknown[]) => ({
   resumo: { totais: { total: subagentes.length, rodando: 0, concluido: 0, falhou: 0 }, porProjeto: [], porEspaco: [], porTipo: [] },
 });
 
+/** O painel abre no grafo ao vivo. A lista e a outra aba. */
 function monta(subagentes: unknown[]) {
-  invokeMock.mockImplementation(async (cmd: string) => (cmd === "agent_activity" ? resposta(subagentes) : undefined));
-  return render(<AgentsDashboard open onClose={vi.fn()} />);
+  invokeMock.mockImplementation(async (cmd: string) =>
+    cmd === "agent_activity" ? resposta(subagentes)
+      : cmd === "agent_live_events" ? { eventos: [], fontes: 0, total: 0 }
+      : undefined);
+  const r = render(<AgentsDashboard open onClose={vi.fn()} />);
+  fireEvent.click(screen.getByRole("tab", { name: /lista|list/i }));
+  return r;
 }
 
 describe("AgentsDashboard", () => {
@@ -27,6 +33,13 @@ describe("AgentsDashboard", () => {
     invokeMock.mockClear();
     render(<AgentsDashboard open={false} onClose={vi.fn()} />);
     expect(invokeMock).not.toHaveBeenCalledWith("agent_activity", expect.anything());
+    expect(invokeMock).not.toHaveBeenCalledWith("agent_live_events", expect.anything());
+  });
+
+  it("abre no grafo ao vivo", () => {
+    invokeMock.mockImplementation(async () => ({ eventos: [], fontes: 0, total: 0 }));
+    render(<AgentsDashboard open onClose={vi.fn()} />);
+    expect(screen.getByRole("tab", { name: /ao vivo|live/i })).toHaveAttribute("aria-selected", "true");
   });
 
   it("lista os subagentes com projeto, tipo e tarefa", async () => {
@@ -85,9 +98,9 @@ describe("AgentsDashboard", () => {
 
   it("Escape fecha", async () => {
     const onClose = vi.fn();
-    invokeMock.mockImplementation(async () => resposta([sub()]));
+    invokeMock.mockImplementation(async (cmd: string) =>
+      cmd === "agent_activity" ? resposta([sub()]) : { eventos: [], fontes: 0, total: 0 });
     render(<AgentsDashboard open onClose={onClose} />);
-    await screen.findByText("Mapear rotas");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalled();
   });

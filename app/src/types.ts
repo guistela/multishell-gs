@@ -134,3 +134,53 @@ export interface AgentActivity {
     porTipo: Fatia[];
   };
 }
+
+
+/** Grafo do time de agentes. Espelha `electron/agent-events.ts`. */
+export type TipoEvento =
+  | "pediu" | "delegou" | "editou" | "leu" | "buscou" | "rodou" | "commitou" | "usou" | "entregou";
+
+export interface Evento {
+  t: number;
+  k: TipoEvento;
+  de: string;
+  para: string | null;
+  x: string;
+  sessao: string;
+  projeto: string;
+}
+
+export type TipoNo = "dono" | "sessao" | "agente" | "arquivo";
+
+export interface No {
+  id: string;
+  tipo: TipoNo;
+  rotulo: string;
+  /** Relógio do evento mais recente dele. */
+  ultimo: number;
+  acoes: number;
+  projeto: string;
+  /** Deu sinal há pouco. Calculado na montagem. */
+  ativo?: boolean;
+  /** Postos pelo d3-force durante o desenho. */
+  x?: number;
+  y?: number;
+  fx?: number | null;
+  fy?: number | null;
+}
+
+export interface Aresta {
+  de: string;
+  para: string;
+  k: TipoEvento;
+  peso: number;
+  ultimo: number;
+}
+
+export interface Grafo { nos: No[]; arestas: Aresta[] }
+
+export interface EventosAoVivo {
+  eventos: Evento[];
+  fontes: number;
+  total: number;
+}

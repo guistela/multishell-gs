@@ -12,6 +12,7 @@ import { PtyManager, defaultShell, type PtySender, type SpawnRequest } from "./p
 import { commandLine, normalizeProvider, presets, resumeLine, type Provider } from "./provider";
 import { dedupePathList, defaultSpaces, makeDirectoryName, realHome, secretEnvKeys, spaceRoot, spawnPlanFor, type Space } from "./space";
 import { varre, type CacheDeVarredura } from "./agent-scan";
+import { AoVivo } from "./agent-live";
 import { resumo } from "./agent-activity";
 import { secretDelete, secretGetValue, secretSet } from "./secrets";
 import { migrateFromSwift } from "./migration";
@@ -121,6 +122,9 @@ export function createHandlers(deps: HandlerDeps): Handlers {
   const notifications = deps.notifications;
   /** Vive enquanto o app vive. Hidratado do disco na primeira chamada. */
   let cacheDeAgentes: CacheDeVarredura | null = null;
+  /** Leitor ao vivo dos transcripts. Nasce na primeira chamada e só avança
+   *  quando o painel pede: fechado, ele não gasta CPU nenhuma. */
+  let aoVivo: AoVivo | null = null;
 
   /** Grava o painel em disco e avisa todas as janelas. Uma coisa só, um lugar só. */
   const notifyChanged = (): void => {
@@ -571,6 +575,22 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       const r = await varre(raizes, { dias: typeof dias === "number" ? dias : undefined, cache });
       if (r.lidos > 0) store.set(AGENT_CACHE_STORE, Object.fromEntries(cache));
       return { ...r, resumo: resumo(r.subagentes) };
+    },
+
+    /** Eventos do grafo, ao vivo. `desde` é o relógio do último que o painel
+     *  já tem; a resposta traz só o que veio depois. Uma volta por chamada. */
+    agent_live_events: ({ desde }) => {
+      if (!aoVivo) {
+        aoVivo = new AoVivo({
+          raizes: () => loadSpaces().flatMap((space) => space.directory_name
+            ? [{ espaco: space.name, projectsDir: join(spaceRoot(space), "providers", "claude-code", "projects") }]
+            : []),
+        });
+      }
+      const volta = aoVivo.tick();
+      const corte = typeof desde === "number" ? desde : 0;
+      const todos = aoVivo.eventos();
+      return { eventos: todos.filter((e) => e.t > corte), fontes: volta.fontes, total: todos.length };
     },
 
     /** Monitores do seletor de "onde aparece a pergunta". O rótulo traz o

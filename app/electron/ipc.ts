@@ -41,6 +41,7 @@ export const COMMANDS = [
   "shell_options",
   "display_options",
   "agent_activity",
+  "agent_live_events",
   "update_check",
   "update_ignore",
   "update_open",

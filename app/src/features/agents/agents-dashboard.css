@@ -21,3 +21,29 @@
 .agents-status.is-falhou { background: #4d1d1d; color: #ffb4b4; }
 .agents-stale { display: block; font-size: 11px; color: #e0a33c; }
 .agents-empty { opacity: 0.6; padding: 24px; text-align: center; }
+
+/* ---- grafo ao vivo ---- */
+.grafo-wrap { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.grafo-corpo { display: flex; gap: 12px; flex: 1; min-height: 0; }
+.grafo-tela { flex: 1; min-width: 0; background: #121212; border-radius: 8px; }
+.grafo-vivo { font-size: 12px; opacity: 0.7; }
+.grafo-aresta { stroke: #5a5a5a; opacity: 0.45; }
+.grafo-aresta.is-editou, .grafo-aresta.is-commitou { stroke: #4f8cff; opacity: 0.75; }
+.grafo-aresta.is-delegou { stroke: #c9a227; opacity: 0.8; }
+.grafo-aresta.is-entregou { stroke: #43c08a; opacity: 0.8; }
+.grafo-no circle { fill: #2b2b2b; stroke: #666; stroke-width: 1.5; }
+.grafo-no text { fill: #e6e6e6; font-size: 9px; text-anchor: middle; pointer-events: none; }
+.grafo-no.is-dono circle { fill: #f2f2f2; stroke: #fff; }
+.grafo-no.is-sessao circle { fill: #1a1a1a; stroke: #fff; stroke-width: 2.5; }
+.grafo-no.is-agente circle { fill: #1d3a63; stroke: #4f8cff; stroke-width: 2; }
+.grafo-no.is-arquivo circle { fill: #3a3a3a; stroke: #555; }
+.grafo-no.is-ativo circle { stroke: #43c08a; }
+.grafo-feed { width: 340px; overflow: auto; list-style: none; margin: 0; padding: 0 4px; font-size: 12px; }
+.grafo-feed li { display: grid; grid-template-columns: 58px 68px 1fr; gap: 6px; padding: 4px 2px;
+  border-bottom: 1px solid #252525; align-items: baseline; }
+.grafo-hora { opacity: 0.5; font-variant-numeric: tabular-nums; }
+.grafo-acao { font-weight: 600; opacity: 0.85; }
+.grafo-texto { overflow-wrap: anywhere; opacity: 0.9; }
+.grafo-feed li.entregou .grafo-acao { color: #43c08a; }
+.grafo-feed li.delegou .grafo-acao { color: #e0a33c; }
+.grafo-feed li.pediu .grafo-acao { color: #fff; }

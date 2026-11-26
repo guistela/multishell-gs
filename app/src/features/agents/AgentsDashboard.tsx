@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "../../bridge";
 import type { AgentActivity, StatusAgente, SubagenteCompleto } from "../../types";
+import GrafoAoVivo from "./GrafoAoVivo";
 import "./agents-dashboard.css";
 
 interface Props {
@@ -32,6 +33,7 @@ export default function AgentsDashboard({ open, onClose }: Props) {
   const [dados, setDados] = useState<AgentActivity | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [aba, setAba] = useState<"graph" | "list">("graph");
   const [projeto, setProjeto] = useState(TODOS);
   const [espaco, setEspaco] = useState(TODOS);
   const [status, setStatus] = useState<string>(TODOS);
@@ -49,7 +51,7 @@ export default function AgentsDashboard({ open, onClose }: Props) {
     }
   }, []);
 
-  useEffect(() => { if (open) void carrega(); }, [open, carrega]);
+  useEffect(() => { if (open && aba === "list") void carrega(); }, [open, aba, carrega]);
 
   useEffect(() => {
     if (!open) return;
@@ -84,13 +86,24 @@ export default function AgentsDashboard({ open, onClose }: Props) {
   return (
     <div className="settings-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="settings-panel agents-panel" role="dialog" aria-modal="true" aria-label={t("title")}>
-        <div className="settings-header">
+        <div className="settings-header" role="tablist">
           <h2>{t("title")}</h2>
+          <button type="button" role="tab" className="settings-tab" aria-selected={aba === "graph"} onClick={() => setAba("graph")}>
+            {t("tabs.graph")}
+          </button>
+          <button type="button" role="tab" className="settings-tab" aria-selected={aba === "list"} onClick={() => setAba("list")}>
+            {t("tabs.list")}
+          </button>
           <span className="spacer" />
-          <button type="button" className="icon" onClick={() => void carrega()} aria-label={t("refresh")}>⟳</button>
+          {aba === "list" && (
+            <button type="button" className="icon" onClick={() => void carrega()} aria-label={t("refresh")}>⟳</button>
+          )}
           <button type="button" className="icon" onClick={onClose} aria-label={t("close")}>✕</button>
         </div>
 
+        {aba === "graph" && <GrafoAoVivo ativo={open} />}
+
+        {aba === "list" && <>
         {erro && <div className="settings-error" role="alert">{erro}</div>}
 
         <div className="agents-filters">
@@ -175,6 +188,7 @@ export default function AgentsDashboard({ open, onClose }: Props) {
           </table>
           {filtrados.length === 0 && !carregando && <p className="agents-empty">{t("empty")}</p>}
         </div>
+        </>}
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 {
   "name": "multishell",
   "private": true,
-  "version": "0.1.24",
+  "version": "0.1.25",
   "repository": {
     "type": "git",
     "url": "https://github.com/guistela/multishell-gs.git"
@@ -34,10 +34,16 @@
   "devDependencies": {
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
+    "@types/d3-force": "^3.0.10",
+    "@types/d3-selection": "^3.0.13",
+    "@types/d3-zoom": "^3.0.9",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "d3-force": "3.0.1",
+    "d3-selection": "3.0.0",
+    "d3-zoom": "3.0.0",
     "electron": "^44.11.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^5.0.0",

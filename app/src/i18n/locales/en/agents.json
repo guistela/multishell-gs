@@ -6,7 +6,45 @@
   "empty": "No subagent in the current selection.",
   "running": "{{n}} running",
   "noSignal": "no signal for {{tempo}}",
-  "filters": { "all": "All", "space": "Space", "project": "Project", "status": "Status" },
-  "status": { "rodando": "running", "concluido": "done", "falhou": "failed" },
-  "col": { "status": "Status", "project": "Project", "type": "Agent", "task": "Task", "calls": "Calls", "time": "Duration" }
+  "filters": {
+    "all": "All",
+    "space": "Space",
+    "project": "Project",
+    "status": "Status"
+  },
+  "status": {
+    "rodando": "running",
+    "concluido": "done",
+    "falhou": "failed"
+  },
+  "col": {
+    "status": "Status",
+    "project": "Project",
+    "type": "Agent",
+    "task": "Task",
+    "calls": "Calls",
+    "time": "Duration"
+  },
+  "live": {
+    "sources": "{{n}} transcripts live",
+    "agents": "{{vivos}}/{{total}} active",
+    "graph": "Agent team graph",
+    "actions": "actions",
+    "waiting": "Waiting for activity…"
+  },
+  "acao": {
+    "pediu": "asked",
+    "delegou": "delegated",
+    "editou": "edited",
+    "leu": "read",
+    "buscou": "searched",
+    "rodou": "ran",
+    "commitou": "committed",
+    "usou": "used",
+    "entregou": "delivered"
+  },
+  "tabs": {
+    "list": "List",
+    "graph": "Live"
+  }
 }
