@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Canvas, { type Algoritmo, type ItemDoCanvas, type Ligacao } from "./Canvas";
+import LinhaViva from "./LinhaViva";
 import type { AgenteNo, EntidadeNo, MapaDeEspacos, ShellNo } from "../../types";
 
 interface Props {
@@ -74,7 +75,7 @@ export default function Organizacao(p: Props) {
         const sessao = s.id.slice("shell:".length);
         const abertoAqui = aberto === s.id;
         itens.push({
-          id: s.id, pai: e.id, largura: LARGURA, altura: abertoAqui ? 150 : 108, classe: "shell",
+          id: s.id, pai: e.id, largura: LARGURA, altura: abertoAqui ? 196 : 154, classe: "shell",
           conteudo: (
             <>
               <div className="cab">
@@ -85,6 +86,7 @@ export default function Organizacao(p: Props) {
                   <span className="id">{sessao.slice(0, 8)}</span>
                 </div>
               </div>
+              <LinhaViva id={s.id} />
               {abertoAqui && (
                 <div className="entrada" onMouseDown={(ev) => ev.stopPropagation()}>
                   <input autoFocus value={rascunho} placeholder={t("org.escreva")}
@@ -153,7 +155,7 @@ export default function Organizacao(p: Props) {
 
     function cardDoAgente(a: AgenteNo, pai: string): ItemDoCanvas {
       return {
-        id: a.id, pai, largura: LARGURA, altura: 104, classe: `agente ${a.status}`,
+        id: a.id, pai, largura: LARGURA, altura: 150, classe: `agente ${a.status}`,
         conteudo: (
           <>
             <div className="cab">
@@ -180,9 +182,12 @@ export default function Organizacao(p: Props) {
                     if (ev.key === "Enter") { ev.preventDefault(); ev.currentTarget.blur(); }
                     if (ev.key === "Escape") { ev.currentTarget.textContent = a.nome; ev.currentTarget.blur(); }
                   }}>{a.nome}</span>
+                <i className="lapis" aria-hidden="true">✎</i>
                 <span className="papel">{a.papel}</span>
+                {a.tarefa && <span className="tarefa" title={a.tarefa}>{a.tarefa}</span>}
               </div>
             </div>
+            <LinhaViva id={a.id} />
             <div className="rodape">
               <button type="button" onClick={() => p.onAcao(a.id, t("org.trilha"))}>{t("org.trilha")}</button>
               {p.shells.length > 1 && (

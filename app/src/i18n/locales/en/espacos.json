@@ -111,5 +111,21 @@
     "passou": "Task passed to shell {{shell}}",
     "abriu": "New terminal opened at {{projeto}}",
     "semCaminho": "Could not find this project's folder on disk."
+  },
+  "vivo": {
+    "verbo": {
+      "pediu": "asked",
+      "delegou": "delegated",
+      "editou": "edited",
+      "leu": "read",
+      "buscou": "searched",
+      "rodou": "ran",
+      "commitou": "committed",
+      "usou": "used",
+      "entregou": "delivered"
+    },
+    "quieto": "idle",
+    "acoes": "{{n}} actions",
+    "pulso": "rate over the last 2 min"
   }
 }

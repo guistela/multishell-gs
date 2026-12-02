@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import Canvas, { type Algoritmo, type ItemDoCanvas, type Ligacao } from "./Canvas";
+import { Respiro, Verbo } from "./LinhaViva";
 import type { EntidadeNo, MapaDeEspacos } from "../../types";
 
 interface Props {
@@ -91,6 +92,33 @@ export default function GrafoEspacos(p: Props) {
         conteudo: <><b>{s.nome}</b><span>{t("grafo.agentes", { n: s.agentes.length })}</span></>,
       });
       ligacoes.push({ de: s.espaco.id, para: s.id, k: t("rel.roda") });
+    }
+
+    // Subsessão de workflow: o nível entre a sessão e os agentes dela.
+    for (const sub of p.mapa.subsessoes) {
+      if (!entra(sub.id) || !entra(sub.shell.id)) continue;
+      itens.push({
+        id: sub.id, pai: sub.shell.id, largura: 110, altura: 46, classe: "bolha subsessao",
+        conteudo: <><b>{sub.nome}</b><span>{t("grafo.agentes", { n: sub.agentes.length })}</span></>,
+      });
+      ligacoes.push({ de: sub.shell.id, para: sub.id, k: t("rel.workflow") });
+    }
+
+    // O último nível. É aqui que o grafo fica vivo: o agente nasce, dá sinal e morre.
+    for (const a of p.mapa.agentes) {
+      if (!entra(a.id) || !entra(a.dono.id)) continue;
+      itens.push({
+        id: a.id, pai: a.dono.id, largura: 104, altura: 48,
+        classe: `bolha agente ${a.status}`,
+        conteudo: (
+          <>
+            <Respiro id={a.id} />
+            <b title={a.tarefa || a.nome}>{a.nome}</b>
+            <span><Verbo id={a.id} /></span>
+          </>
+        ),
+      });
+      ligacoes.push({ de: a.dono.id, para: a.id, k: t("rel.delegou") });
     }
 
     return { itens, ligacoes };

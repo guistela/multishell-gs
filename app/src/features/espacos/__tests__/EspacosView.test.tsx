@@ -18,10 +18,10 @@ const MAPA: MapaDeEspacos = {
     agentes: [r("agente", "agente:ag1")], subsessoes: [r("subsessao", "subsessao:wf_1")], citadoPor: [] }],
   agentes: [
     { tipo: "agente", id: "agente:ag1", nome: "Mapear rotas", nasceu: T0 + 60_000, morreu: null,
-      papel: "Explore", tarefa: "Mapear rotas", status: "rodando",
+      papel: "Explore", tarefa: "mapear as rotas do app", status: "rodando",
       dono: r("shell", "shell:s1"), arquivos: [], citadoPor: [] },
     { tipo: "agente", id: "agente:ag2", nome: "Parte A", nasceu: T0 + 600_000, morreu: null,
-      papel: "workflow-subagent", tarefa: "Parte A", status: "rodando",
+      papel: "workflow-subagent", tarefa: "revisar a parte A do plano", status: "rodando",
       dono: r("subsessao", "subsessao:wf_1"), arquivos: [], citadoPor: [] },
   ],
   subsessoes: [{ tipo: "subsessao", id: "subsessao:wf_1", nome: "wf_1", nasceu: T0 + 600_000, morreu: null,
@@ -50,6 +50,9 @@ function monta(over: Partial<Record<string, unknown>> = {}) {
     if (cmd === "espaco_mapa") return over.mapa !== undefined ? over.mapa : MAPA;
     if (cmd === "inbox_fila") return over.fila !== undefined ? over.fila : FILA;
     if (cmd === "agent_custos") return over.custos !== undefined ? over.custos : CUSTOS;
+    if (cmd === "agent_live_events") {
+      return over.aoVivo !== undefined ? over.aoVivo : { eventos: [], fontes: 0, total: 0 };
+    }
     return undefined;
   });
   return render(<EspacosView open onClose={vi.fn()} />);
@@ -114,6 +117,17 @@ describe("EspacosView", () => {
     await waitFor(() => expect(screen.getByText("Ref<projeto>[]")).toBeInTheDocument());
     // O contrato aparece sempre e declara o backlink como derivado.
     expect(screen.getByText(/citadoPor: readonly Ref<Entidade>\[\]/)).toBeInTheDocument();
+  });
+
+  // O grafo tem que descer até o último nível: espaço, sessão, subsessão, agente.
+  it("o grafo desce até os subagentes e as subsessões", async () => {
+    monta();
+    await screen.findByText("shell s1");
+    vaPara(/grafo/i);
+    const c = () => within(document.querySelector(".esp-camada") as HTMLElement);
+    await waitFor(() => expect(c().getByText("Mapear rotas")).toBeInTheDocument());
+    expect(c().getByText("wf_1")).toBeInTheDocument();
+    expect(c().getByText("Parte A")).toBeInTheDocument();
   });
 
   // Bloco "Citado por" só existe quando há backlink. O espaço Peers não tem;
@@ -186,6 +200,26 @@ describe("EspacosView", () => {
 });
 
 // As tres acoes que faltavam no main. Antes a tela avisava que nao existiam.
+describe("EspacosView — camada viva", () => {
+  it("mostra o último ato do agente e faz o cartão respirar", async () => {
+    const agora = Date.now();
+    monta({ aoVivo: { fontes: 1, total: 1, eventos: [
+      { t: agora - 1000, k: "editou", de: "ag:ag1", para: "arq:/a/rotas.ts",
+        x: "rotas.ts", sessao: "s1", projeto: "multishell" },
+    ] } });
+
+    await waitFor(() => expect(noCanvas().getByText("rotas.ts")).toBeInTheDocument());
+    expect(noCanvas().getByText("editou")).toBeInTheDocument();
+    expect(document.querySelectorAll(".esp-no .respiro").length).toBeGreaterThan(0);
+  });
+
+  it("sem evento nenhum, o agente aparece quieto", async () => {
+    monta();
+    await waitFor(() => expect(noCanvas().getAllByText("quieto").length).toBeGreaterThan(0));
+    expect(document.querySelector(".esp-no .respiro")).toBeNull();
+  });
+});
+
 describe("EspacosView — ações nos shells", () => {
   it("renomear o agente chama o main e recarrega", async () => {
     monta();
@@ -213,7 +247,7 @@ describe("EspacosView — ações nos shells", () => {
       { target: { value: "s2" } });
     await waitFor(() =>
       expect(invokeMock).toHaveBeenCalledWith("shell_passar_tarefa",
-        { sessionId: "s2", texto: "Mapear rotas" }));
+        { sessionId: "s2", texto: "mapear as rotas do app" }));
   });
 
   it("falar com o shell escreve no terminal dele", async () => {

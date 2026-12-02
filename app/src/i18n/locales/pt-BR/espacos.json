@@ -111,5 +111,21 @@
     "passou": "Tarefa passada ao shell {{shell}}",
     "abriu": "Terminal novo aberto em {{projeto}}",
     "semCaminho": "Não achei a pasta deste projeto no disco."
+  },
+  "vivo": {
+    "verbo": {
+      "pediu": "pediu",
+      "delegou": "delegou",
+      "editou": "editou",
+      "leu": "leu",
+      "buscou": "buscou",
+      "rodou": "rodou",
+      "commitou": "commitou",
+      "usou": "usou",
+      "entregou": "entregou"
+    },
+    "quieto": "quieto",
+    "acoes": "{{n}} ações",
+    "pulso": "ritmo dos últimos 2 min"
   }
 }

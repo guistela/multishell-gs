@@ -9,6 +9,7 @@ import InboxFila from "./InboxFila";
 import Custos from "./Custos";
 import LinhaDoTempo from "./LinhaDoTempo";
 import type { Algoritmo } from "./Canvas";
+import { VivoCtx, useEventosAoVivo } from "./vivo";
 import { useAppStore } from "../../store";
 import type { ItemDaFila, ProjetoNo } from "../../types";
 import "./espacos.css";
@@ -41,6 +42,8 @@ export default function EspacosView({ open, onClose }: Props) {
   const [janelaMs, setJanelaMs] = useState<number | null>(6 * 3_600_000);
 
   const porId = useMemo(() => indexa(dados.mapa), [dados.mapa]);
+  // Só as abas de canvas consomem eventos. Fechado, não custa nada.
+  const vivo = useEventosAoVivo(open && COM_TEMPO.has(aba));
 
   useEffect(() => {
     if (!open) return;
@@ -193,6 +196,7 @@ export default function EspacosView({ open, onClose }: Props) {
           </div>
         )}
 
+        <VivoCtx.Provider value={vivo}>
         <div className="esp-corpo">
           {aba === "org" && (
             <Organizacao mapa={dados.mapa} porId={porId} vivos={vivos} algoritmo={algoritmo}
@@ -215,6 +219,7 @@ export default function EspacosView({ open, onClose }: Props) {
           )}
           {aba === "custos" && <Custos custos={dados.custos} porId={porId} />}
         </div>
+        </VivoCtx.Provider>
 
         {COM_TEMPO.has(aba) && janela && (
           <LinhaDoTempo janela={janela} cursor={cursor || janela.ate} aoVivo={aoVivo} tocando={tocando}
