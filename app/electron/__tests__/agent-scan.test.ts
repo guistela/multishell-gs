@@ -169,3 +169,88 @@ describe("varre e a janela por sessão", () => {
     expect((await varre([{ espaco: "work", projectsDir: projects }], { dias: 7 })).subagentes).toHaveLength(0);
   });
 });
+
+// Agente de workflow mora em `<sessao>/subagents/workflows/wf_<id>/`. Ele é
+// filho da subsessão, não do shell — e a hierarquia do painel depende disso.
+describe("varre e as subsessões", () => {
+  it("marca o agente que veio de um workflow", async () => {
+    const { projects, dir } = montaEspaco("work", "-p", "s1");
+    writeFileSync(join(dir, "s1.jsonl"), [
+      uso("t1", "fork", "Parte A", "2026-11-11T16:00:00.000Z", "/x"),
+      JSON.stringify({ type: "user", timestamp: "2026-11-11T16:00:01.000Z",
+        toolUseResult: { isAsync: true, status: "async_launched", agentId: "ag1" },
+        message: { content: [{ type: "tool_result", tool_use_id: "t1" }] } }),
+    ].join("\n"));
+    mkdirSync(join(dir, "s1", "subagents", "workflows", "wf_0323"), { recursive: true });
+    writeFileSync(join(dir, "s1", "subagents", "workflows", "wf_0323", "agent-ag1.jsonl"),
+      JSON.stringify({ agentId: "ag1", sessionId: "s1", timestamp: "2026-11-11T16:00:05.000Z",
+        type: "assistant", message: { stop_reason: "end_turn", content: [{ type: "text", text: "ok" }] } }));
+
+    const r = await varre([{ espaco: "work", projectsDir: projects }]);
+    expect(r.subagentes[0].subsessao).toBe("wf_0323");
+  });
+
+  it("agente direto não tem subsessão", async () => {
+    const { projects, dir } = montaEspaco("work", "-p", "s1");
+    writeFileSync(join(dir, "s1.jsonl"), uso("t1", "Explore", "x", "2026-11-11T16:00:00.000Z", "/x"));
+    const r = await varre([{ espaco: "work", projectsDir: projects }]);
+    expect(r.subagentes[0].subsessao).toBeNull();
+  });
+});
+
+// O agente de workflow nao e chamado pelo `Agent` do pai: o runtime do Workflow
+// o cria direto. Conferi no disco — o id dele nao aparece nenhuma vez no
+// transcript da sessao. Sem ler o arquivo dele, a subsessao some do mapa.
+describe("varre e o agente órfão de workflow", () => {
+  function montaOrfao() {
+    const { projects, dir } = montaEspaco("work", "-p", "s1");
+    writeFileSync(join(dir, "s1.jsonl"),
+      JSON.stringify({ type: "user", timestamp: "2026-11-18T21:00:00.000Z", cwd: "/x",
+        message: { content: "roda o workflow" } }));
+    const wf = join(dir, "s1", "subagents", "workflows", "wf_f8e4");
+    mkdirSync(wf, { recursive: true });
+    writeFileSync(join(wf, "agent-ag9.meta.json"), JSON.stringify({
+      agentType: "workflow-subagent", description: "ler:onde-a-nota-aparece", workflowPhase: "Entender" }));
+    writeFileSync(join(wf, "agent-ag9.jsonl"), [
+      JSON.stringify({ agentId: "ag9", sessionId: "s1", cwd: "/x", timestamp: "2026-11-18T21:01:00.000Z",
+        type: "assistant", message: { stop_reason: "tool_use",
+          content: [{ type: "tool_use", id: "u1", name: "Grep", input: {} }] } }),
+      JSON.stringify({ agentId: "ag9", timestamp: "2026-11-18T21:04:00.000Z", type: "assistant",
+        message: { stop_reason: "end_turn", content: [{ type: "text", text: "achei" }] } }),
+    ].join("\n"));
+    return projects;
+  }
+
+  it("o agente de workflow entra mesmo sem o pai citá-lo", async () => {
+    const r = await varre([{ espaco: "work", projectsDir: montaOrfao() }], { dias: 365 });
+    const a = r.subagentes.find((s) => s.agente_id === "ag9");
+    expect(a).toBeTruthy();
+    expect(a).toMatchObject({ tipo: "workflow-subagent", tarefa: "ler:onde-a-nota-aparece",
+      subsessao: "wf_f8e4", sessao: "s1", espaco: "work", status: "concluido" });
+  });
+
+  it("ele traz o próprio tempo e o próprio trabalho", async () => {
+    const r = await varre([{ espaco: "work", projectsDir: montaOrfao() }], { dias: 365 });
+    const a = r.subagentes.find((s) => s.agente_id === "ag9")!;
+    expect(a.inicio).toBe("2026-11-18T21:01:00.000Z");
+    expect(a.fim).toBe("2026-11-18T21:04:00.000Z");
+    expect(a.chamadas).toBe(1);
+  });
+
+  it("agente que o pai cita não é duplicado", async () => {
+    const { projects, dir } = montaEspaco("work", "-p", "s1");
+    writeFileSync(join(dir, "s1.jsonl"), [
+      uso("t1", "Explore", "x", "2026-11-11T16:00:00.000Z", "/x"),
+      JSON.stringify({ type: "user", timestamp: "2026-11-11T16:00:01.000Z",
+        toolUseResult: { isAsync: true, status: "async_launched", agentId: "ag1" },
+        message: { content: [{ type: "tool_result", tool_use_id: "t1" }] } }),
+    ].join("\n"));
+    writeFileSync(join(dir, "s1", "subagents", "agent-ag1.meta.json"),
+      JSON.stringify({ agentType: "Explore", description: "x" }));
+    writeFileSync(join(dir, "s1", "subagents", "agent-ag1.jsonl"),
+      JSON.stringify({ agentId: "ag1", timestamp: "2026-11-11T16:05:00.000Z", type: "assistant",
+        message: { stop_reason: "end_turn", content: [{ type: "text", text: "ok" }] } }));
+    const r = await varre([{ espaco: "work", projectsDir: projects }], { dias: 365 });
+    expect(r.subagentes.filter((s) => s.agente_id === "ag1")).toHaveLength(1);
+  });
+});

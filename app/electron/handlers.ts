@@ -13,6 +13,9 @@ import { commandLine, normalizeProvider, presets, resumeLine, type Provider } fr
 import { dedupePathList, defaultSpaces, makeDirectoryName, realHome, secretEnvKeys, spaceRoot, spawnPlanFor, type Space } from "./space";
 import { varre, type CacheDeVarredura } from "./agent-scan";
 import { AoVivo } from "./agent-live";
+import { montaDepsDoMapa } from "./espaco-mapa";
+import { janelaDoTempo, mencoesNaoLigadas, montaMapa } from "./espaco-grafo";
+import { montaFila, type EntradaDeSessao } from "./inbox";
 import { criaLeitorDeProcessos } from "./process-cache";
 import { resumo } from "./agent-activity";
 import { secretDelete, secretGetValue, secretSet } from "./secrets";
@@ -594,6 +597,58 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       const corte = typeof desde === "number" ? desde : 0;
       const todos = aoVivo.eventos();
       return { eventos: todos.filter((e) => e.t > corte), fontes: volta.fontes, total: todos.length };
+    },
+
+    /** O mapa tipado dos espaços: entidades, ligações, hierarquia e tempo.
+     *  Sai do mesmo material que o painel de agentes já lê. */
+    espaco_mapa: async ({ dias }) => {
+      const espacos = loadSpaces();
+      const raizes = espacos.flatMap((space) => space.directory_name
+        ? [{ espaco: space.name, projectsDir: join(spaceRoot(space), "providers", "claude-code", "projects") }]
+        : []);
+      const cache = cacheDeAgentes ?? (cacheDeAgentes = new Map(
+        Object.entries(store.get<Record<string, never>>(AGENT_CACHE_STORE) ?? {}),
+      ) as CacheDeVarredura);
+      const varredura = await varre(raizes, { dias: typeof dias === "number" ? dias : undefined, cache });
+      if (varredura.lidos > 0) store.set(AGENT_CACHE_STORE, Object.fromEntries(cache));
+
+      const eventos = aoVivo ? aoVivo.eventos() : [];
+      const mapa = montaMapa(montaDepsDoMapa({
+        espacos: espacos.map((e) => e.name),
+        subagentes: varredura.subagentes,
+        eventos,
+      }));
+      // `porId` é um Map e não atravessa o IPC: vai como lista.
+      const { porId, ...resto } = mapa;
+      return {
+        ...resto,
+        janela: janelaDoTempo(mapa),
+        mencoes: mencoesNaoLigadas(mapa),
+        total: porId.size,
+      };
+    },
+
+    /** A fila única: pergunta travando agente, aviso novo e shell calado. */
+    inbox_fila: () => {
+      const espacos = loadSpaces();
+      const nomes = Object.fromEntries(espacos.map((e) => [e.id, e.name]));
+      const ui = store.get<{ sessions?: Array<{ id: string; title?: string; space_id?: string; harness_running?: boolean }> }>("ui-state");
+      const porSessao = new Map(pty.allStats().map((s) => [s.session_id, s.last_output_at ?? null]));
+      const sessoes: EntradaDeSessao[] = (ui?.sessions ?? []).map((s) => ({
+        id: s.id,
+        titulo: s.title ?? s.id,
+        espaco_id: s.space_id ?? null,
+        harness_running: s.harness_running === true,
+        ultimo_output: porSessao.get(s.id) ?? null,
+      }));
+      return montaFila({ notificacoes: notifications?.list() ?? [], sessoes, espacos: nomes });
+    },
+
+    /** Tokens e custo, somados do que o leitor ao vivo já contou. */
+    agent_custos: () => {
+      if (!aoVivo) return { total: null, porAgente: {}, porSessao: {} };
+      aoVivo.tick();
+      return aoVivo.custos();
     },
 
     /** Monitores do seletor de "onde aparece a pergunta". O rótulo traz o

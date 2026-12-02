@@ -1,11 +1,11 @@
 // Varredura dos transcripts. Lê linha a linha: são 1,7 GB no disco deste Mac e
 // carregar isso na memória derrubaria o app.
 // Nada sai da máquina. Nenhuma conexão de rede é aberta aqui.
-import { createReadStream, existsSync, readdirSync, statSync, type Stats } from "node:fs";
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync, type Stats } from "node:fs";
 import { basename, join } from "node:path";
 import { createInterface } from "node:readline";
 import {
-  extraiDetalhe, extraiSubagentes, raizDoProjeto,
+  extraiDetalhe, extraiSubagentes, raizDoProjeto, TIPO_PADRAO,
   type DetalheDoSubagente, type Subagente, type UsoDeFerramenta,
 } from "./agent-activity.js";
 
@@ -23,6 +23,8 @@ export interface SubagenteCompleto extends Subagente {
   /** Última linha gravada por ele. É o sinal de vida mais recente. */
   ultimo_sinal: string | null;
   ferramentas: UsoDeFerramenta[];
+  /** Workflow de onde ele saiu, se saiu. É o que o põe sob a subsessão. */
+  subsessao: string | null;
 }
 
 export interface Varredura {
@@ -40,6 +42,8 @@ interface Entrada {
   size: number;
   subs?: Subagente[];
   detalhe?: DetalheDoSubagente | null;
+  /** `agent-<id>.meta.json`: quem é o agente, segundo quem o criou. */
+  meta?: { agentType?: string; description?: string } | null;
 }
 
 export type CacheDeVarredura = Map<string, Entrada>;
@@ -52,6 +56,18 @@ export interface OpcoesDeVarredura {
 }
 
 export const DIAS_PADRAO = 30;
+
+/** `agent-<id>.meta.json` fica ao lado do transcript. É pequeno e tem o papel
+ *  e a tarefa do agente — a única fonte quando ninguém o chamou. */
+function leMeta(jsonl: string): { agentType?: string; description?: string } | null {
+  try {
+    return JSON.parse(readFileSync(jsonl.replace(/\.jsonl$/, ".meta.json"), "utf8")) as {
+      agentType?: string; description?: string;
+    };
+  } catch {
+    return null;
+  }
+}
 
 function statOuNulo(p: string): Stats | null {
   try {
@@ -82,6 +98,8 @@ interface Achado {
   /** Transcript da sessão principal, ou de um subagente. */
   tipo: "sessao" | "subagente";
   sessao: string;
+  /** Pasta de workflow no caminho, quando existe. */
+  subsessao?: string | null;
 }
 
 /** Desce no projeto atrás de transcripts. `subagents/` pode ter pasta de
@@ -103,13 +121,14 @@ function achados(projetoDir: string): Achado[] {
   return out;
 }
 
-function desce(dir: string, sessao: string, out: Achado[]): void {
+function desce(dir: string, sessao: string, out: Achado[], wf: string | null = null): void {
   for (const nome of listaOuVazio(dir)) {
     const caminho = join(dir, nome);
     const st = statOuNulo(caminho);
     if (!st) continue;
-    if (st.isDirectory()) desce(caminho, sessao, out);
-    else if (nome.endsWith(".jsonl")) out.push({ arquivo: caminho, stat: st, tipo: "subagente", sessao });
+    // `workflows/wf_<id>/` é a subsessão. O nome dela vale para tudo lá dentro.
+    if (st.isDirectory()) desce(caminho, sessao, out, nome.startsWith("wf_") ? nome : wf);
+    else if (nome.endsWith(".jsonl")) out.push({ arquivo: caminho, stat: st, tipo: "subagente", sessao, subsessao: wf });
   }
 }
 
@@ -132,7 +151,10 @@ export async function varre(raizes: RaizDeEspaco[], opts: OpcoesDeVarredura = {}
   const temGit = criaTemGit();
 
   const subs: Subagente[] = [];
-  const detalhes = new Map<string, DetalheDoSubagente>();
+  const detalhes = new Map<string, DetalheDoSubagente & {
+    subsessao?: string | null; meta?: { agentType?: string; description?: string } | null;
+    espaco?: string; projetoDir?: string;
+  }>();
   let arquivos = 0;
   let lidos = 0;
 
@@ -156,14 +178,19 @@ export async function varre(raizes: RaizDeEspaco[], opts: OpcoesDeVarredura = {}
 
         if (a.tipo === "subagente") {
           let d = fresco ? anterior!.detalhe : undefined;
+          let meta = fresco ? anterior!.meta : undefined;
           if (d === undefined) {
             lidos += 1;
             const linhas: string[] = [];
             await porLinha(a.arquivo, (l) => linhas.push(l));
             d = extraiDetalhe(linhas.join("\n"));
-            cache.set(a.arquivo, { mtimeMs: a.stat.mtimeMs, size: a.stat.size, detalhe: d });
+            meta = leMeta(a.arquivo);
+            cache.set(a.arquivo, { mtimeMs: a.stat.mtimeMs, size: a.stat.size, detalhe: d, meta });
           }
-          if (d) detalhes.set(d.agente_id, d);
+          if (d) detalhes.set(d.agente_id, {
+            ...d, subsessao: a.subsessao ?? null, meta: meta ?? null,
+            espaco: raiz.espaco, projetoDir,
+          });
           continue;
         }
 
@@ -205,6 +232,7 @@ export async function varre(raizes: RaizDeEspaco[], opts: OpcoesDeVarredura = {}
       chamadas: d ? d.chamadas : null,
       ultimo_sinal: d ? d.ultimo_sinal : null,
       ferramentas: d ? d.ferramentas : [],
+      subsessao: (d as { subsessao?: string | null } | undefined)?.subsessao ?? null,
     };
     // O pai do agente assíncrono nunca diz que ele acabou. Quem diz é o
     // relatório final no transcript dele. Sem isso tudo ficaria "rodando".
@@ -217,6 +245,33 @@ export async function varre(raizes: RaizDeEspaco[], opts: OpcoesDeVarredura = {}
     }
     return completo;
   });
+
+  // Agente de workflow não é chamado pelo `Agent` do pai: o runtime do Workflow
+  // o cria direto, e o id dele não aparece no transcript da sessão. Sem isto a
+  // subsessão inteira some do mapa.
+  const reivindicados = new Set(completos.map((s) => s.agente_id).filter(Boolean));
+  for (const [id, d] of detalhes) {
+    if (reivindicados.has(id)) continue;
+    const temGitDoOrfao = d.cwd ? raizDoProjeto(d.cwd, temGit) : "";
+    completos.push({
+      id,
+      agente_id: id,
+      espaco: d.espaco ?? "",
+      projeto: temGitDoOrfao ? basename(temGitDoOrfao) : (d.projetoDir ?? ""),
+      sessao: d.sessao ?? "",
+      tipo: d.meta?.agentType || TIPO_PADRAO,
+      tarefa: d.meta?.description ?? "",
+      branch: d.branch,
+      inicio: d.inicio ?? "",
+      fim: d.terminou ? d.fim : null,
+      status: d.terminou ? "concluido" : "rodando",
+      duracao_ms: d.terminou && d.inicio && d.fim ? Date.parse(d.fim) - Date.parse(d.inicio) : null,
+      chamadas: d.chamadas,
+      ultimo_sinal: d.ultimo_sinal,
+      ferramentas: d.ferramentas,
+      subsessao: d.subsessao ?? null,
+    });
+  }
 
   return { subagentes: completos, geradoEm: new Date(agora).toISOString(), arquivos, lidos };
 }
