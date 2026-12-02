@@ -1,7 +1,7 @@
 import { SessionDragHandle } from "./SessionDragHandle";
 import { ProviderIcon } from "../providers/ProviderIcon";
-import { agentState, useAgentStates } from "../terminal/agentActivity";
-import { useEffect, useMemo, useState } from "react";
+import { useAgentState, useAgentStates } from "../terminal/agentActivity";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ContextMenu, type MenuItem } from "../../components/ContextMenu";
 import { useAppStore } from "../../store";
@@ -490,14 +490,8 @@ function SessionItem({
   const updateSession = useAppStore((s) => s.updateSession);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(session.title);
-  // Reavalia junto com o restante da sidebar; o output em si não passa pelo React.
-  const [, tickState] = useState(0);
-  useEffect(() => {
-    if (!session.harness_running) return;
-    const timer = setInterval(() => tickState((n) => n + 1), 500);
-    return () => clearInterval(timer);
-  }, [session.harness_running]);
-  const state = agentState(session.id, session.harness_running);
+  // O relógio corre dentro do hook, que só avisa o React quando o estado muda.
+  const state = useAgentState(session.id, session.harness_running);
   const folder = folderName(session.cwd);
 
   const startRename = () => {

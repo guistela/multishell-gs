@@ -3,7 +3,7 @@ import { api } from "../../api";
 import { setSessionCpu, setSessionOutputAt } from "../terminal/agentActivity";
 
 /** Curto o bastante para o indicador de atividade acompanhar o agente. */
-const REFRESH_MS = 2000;
+export const REFRESH_MS = 2000;
 
 /**
  * Memória por sessão, em bytes. Uma consulta cobre todas as sessões, então
@@ -31,11 +31,23 @@ export function useSessionMemory(): Record<string, number> {
         // Métrica é acessório: se falhar, a aba simplesmente não mostra o indicador.
       }
     };
-    void load();
-    const timer = setInterval(load, REFRESH_MS);
+    // Janela escondida não mede: cada volta custa uma varredura da tabela de
+    // processos, e ninguém está olhando o número.
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const para = () => { if (timer) { clearInterval(timer); timer = null; } };
+    const comeca = () => {
+      if (timer) return;
+      void load();
+      timer = setInterval(load, REFRESH_MS);
+    };
+    const aoTrocar = () => (document.hidden ? para() : comeca());
+
+    aoTrocar();
+    document.addEventListener("visibilitychange", aoTrocar);
     return () => {
       active = false;
-      clearInterval(timer);
+      para();
+      document.removeEventListener("visibilitychange", aoTrocar);
     };
   }, []);
 

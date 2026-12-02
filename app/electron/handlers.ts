@@ -13,6 +13,7 @@ import { commandLine, normalizeProvider, presets, resumeLine, type Provider } fr
 import { dedupePathList, defaultSpaces, makeDirectoryName, realHome, secretEnvKeys, spaceRoot, spawnPlanFor, type Space } from "./space";
 import { varre, type CacheDeVarredura } from "./agent-scan";
 import { AoVivo } from "./agent-live";
+import { criaLeitorDeProcessos } from "./process-cache";
 import { resumo } from "./agent-activity";
 import { secretDelete, secretGetValue, secretSet } from "./secrets";
 import { migrateFromSwift } from "./migration";
@@ -21,7 +22,6 @@ import { SpaceSnapshotManager, assertWorkDir, collectGitChangedFiles } from "./s
 import { WriteGuard } from "./write-guard";
 import { openInEditor } from "./editor";
 import { saveClipboardImage } from "./clipboard-image";
-import { readProcessStats } from "./process-memory";
 import { listAuthSessions } from "./auth-sessions";
 import { isValidMcpName, syncSpaceMcpConfig, type McpServerConfig } from "./mcp";
 import type { NotificationCenter } from "./notifications";
@@ -125,6 +125,9 @@ export function createHandlers(deps: HandlerDeps): Handlers {
   /** Leitor ao vivo dos transcripts. Nasce na primeira chamada e só avança
    *  quando o painel pede: fechado, ele não gasta CPU nenhuma. */
   let aoVivo: AoVivo | null = null;
+  /** Uma varredura de `ps` serve todas as janelas por um tempo. Sem isto,
+   *  cada janela pagava 250ms de tabela de processos a cada 2 segundos. */
+  const leitorDeProcessos = criaLeitorDeProcessos();
 
   /** Grava o painel em disco e avisa todas as janelas. Uma coisa só, um lugar só. */
   const notifyChanged = (): void => {
@@ -432,7 +435,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         ? pty.allStats()
         : ((s) => (s ? [s] : []))(pty.stats(str(sessionId, "session_id")));
       // Uma leitura de `ps` cobre todas as sessões de uma vez.
-      const stats = await (deps.readMemory ?? readProcessStats)(base.map((s) => s.pid));
+      const stats = await (deps.readMemory ?? leitorDeProcessos)(base.map((s) => s.pid));
       return base.map((s) => ({
         ...s,
         memory_bytes: stats.memory[s.pid] ?? null,
