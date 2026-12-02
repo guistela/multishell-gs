@@ -184,3 +184,53 @@ export interface EventosAoVivo {
   fontes: number;
   total: number;
 }
+
+
+/** ---- UI de Espaços. Espelha `electron/espaco-grafo.ts`. ---- */
+export type TipoEntidade = "espaco" | "projeto" | "shell" | "agente" | "subsessao" | "arquivo";
+export interface RefEntidade { tipo: TipoEntidade; id: string }
+
+interface BaseEntidade {
+  id: string; nome: string; nasceu: number | null; morreu: number | null;
+  citadoPor: RefEntidade[];
+}
+export interface EspacoNo extends BaseEntidade { tipo: "espaco"; projetos: RefEntidade[]; shells: RefEntidade[] }
+export interface ProjetoNo extends BaseEntidade { tipo: "projeto"; espacos: RefEntidade[] }
+export interface ShellNo extends BaseEntidade {
+  tipo: "shell"; espaco: RefEntidade; projeto: RefEntidade;
+  agentes: RefEntidade[]; subsessoes: RefEntidade[];
+}
+export interface AgenteNo extends BaseEntidade {
+  tipo: "agente"; papel: string; tarefa: string; status: string;
+  dono: RefEntidade; arquivos: RefEntidade[];
+}
+export interface SubsessaoNo extends BaseEntidade { tipo: "subsessao"; shell: RefEntidade; agentes: RefEntidade[] }
+export interface ArquivoNo extends BaseEntidade { tipo: "arquivo"; agentes: RefEntidade[]; shells: RefEntidade[] }
+export type EntidadeNo = EspacoNo | ProjetoNo | ShellNo | AgenteNo | SubsessaoNo | ArquivoNo;
+
+export interface MencaoSolta { alvo: string; espacos: string[]; motivo: "projeto" | "arquivo" }
+
+export interface MapaDeEspacos {
+  espacos: EspacoNo[]; projetos: ProjetoNo[]; shells: ShellNo[];
+  agentes: AgenteNo[]; subsessoes: SubsessaoNo[]; arquivos: ArquivoNo[];
+  janela: { de: number; ate: number } | null;
+  mencoes: MencaoSolta[];
+  total: number;
+}
+
+export type TipoItemDaFila = "pergunta" | "aviso" | "parado";
+export interface ItemDaFila {
+  id: string; tipo: TipoItemDaFila; espaco: string; sessao: string;
+  titulo: string; corpo: string; em: number; opcoes: string[]; urgente: boolean;
+}
+
+export interface TotalDeCusto {
+  entrada: number; saida: number; cache_leitura: number; cache_escrita: number;
+  pensamento: number; tokens: number; custo: number; economia_cache: number;
+  por_modelo: Record<string, { tokens: number; custo: number }>;
+}
+export interface CustosDoTime {
+  total: TotalDeCusto | null;
+  porAgente: Record<string, TotalDeCusto>;
+  porSessao: Record<string, TotalDeCusto>;
+}

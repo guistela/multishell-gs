@@ -1,0 +1,110 @@
+{
+  "titulo": "Spaces",
+  "carregando": "reading transcripts…",
+  "recarregar": "Reload",
+  "fechar": "Close",
+  "vivos": "{{n}} of {{total}} entities at this instant",
+  "aba": {
+    "org": "Organization",
+    "grafo": "Graph",
+    "refs": "References",
+    "inbox": "Inbox",
+    "custos": "Costs"
+  },
+  "filtro": {
+    "espaco": "Space",
+    "todos": "All"
+  },
+  "layout": {
+    "titulo": "layout",
+    "arvore": "Tree",
+    "forca": "Force",
+    "radial": "Radial"
+  },
+  "no": {
+    "espaco": "Space",
+    "projeto": "Project",
+    "shell": "Session",
+    "agente": "Agent",
+    "subsessao": "Subsession",
+    "arquivo": "File"
+  },
+  "rel": {
+    "tem": "has",
+    "roda": "runs",
+    "delegou": "delegated",
+    "workflow": "workflow",
+    "compartilha": "shares"
+  },
+  "org": {
+    "voce": "You",
+    "dono": "owner",
+    "shells": "{{n}} sessions",
+    "agentes": "{{n}} agents",
+    "falar": "Talk",
+    "abrir": "Open",
+    "enviar": "Send",
+    "trilha": "View trail",
+    "escreva": "write to this shell…",
+    "renomear": "double click to rename",
+    "vazio": "No session at this instant. Move the timeline or change the space."
+  },
+  "grafo": {
+    "shells": "{{n}} sessions",
+    "agentes": "{{n}} agents",
+    "local": "Local graph",
+    "mencoes": "{{n}} unlinked mentions",
+    "vazio": "Nothing to show at this instant."
+  },
+  "refs": {
+    "escolha": "Pick a node in the graph or organization.",
+    "agora": "now",
+    "semTempo": "no timestamp",
+    "derivado": "derived, never written by hand",
+    "contrato": "The type behind this page",
+    "bloco": {
+      "projetos": "Projects",
+      "shells": "Sessions",
+      "agentes": "Agents",
+      "subsessoes": "Subsessions",
+      "arquivos": "Files",
+      "espacos": "Spaces",
+      "citadoPor": "Linked from"
+    }
+  },
+  "inbox": {
+    "vazia": "Nothing is waiting on you.",
+    "abrir": "Open",
+    "grupo": {
+      "pergunta": "Waiting on you",
+      "aviso": "Notices",
+      "parado": "Stalled"
+    }
+  },
+  "custos": {
+    "vazio": "No tokens counted in this window yet.",
+    "total": "cost in period",
+    "tokens": "total tokens",
+    "cache": "read from cache",
+    "economia": "saved by cache",
+    "agente": "Agent",
+    "entrada": "Input",
+    "saida": "Output",
+    "custo": "Cost",
+    "peso": "Weight",
+    "fonte": "From message.usage in the transcript. A model outside the price table costs zero, never a guess."
+  },
+  "tempo": {
+    "tocar": "Play",
+    "aoVivo": "Live",
+    "velocidade": "Speed",
+    "inicio": "Back to start",
+    "barra": "Timeline"
+  },
+  "recibo": {
+    "enviado": "Sent to shell {{shell}}: {{texto}}",
+    "respondido": "Answered: {{resposta}}",
+    "acao": "Not implemented in main yet: {{acao}} on {{alvo}}",
+    "renomeado": "Rename does not persist yet: {{nome}}"
+  }
+}

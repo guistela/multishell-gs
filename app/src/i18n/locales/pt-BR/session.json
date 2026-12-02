@@ -145,5 +145,8 @@
   },
   "agents": {
     "open": "Agentes"
+  },
+  "espacos": {
+    "open": "Espaços"
   }
 }
