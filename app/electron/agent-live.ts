@@ -9,6 +9,7 @@ import {
   type ContextoDoGrafo, type EstadoDaSessao, type Evento, type Run,
 } from "./agent-events.js";
 import type { RaizDeEspaco } from "./agent-scan.js";
+import { extraiUso, somaCustos, type TotalDeCusto, type Uso } from "./agent-custos.js";
 
 /** Teto de eventos guardados. O painel mostra uma janela, não a história toda. */
 export const TETO_PADRAO = 4000;
@@ -82,6 +83,10 @@ function jsonOuPadrao<T>(arquivo: string, padrao: T): T {
 export class AoVivo {
   private readonly fontes = new Map<string, Fonte>();
   private readonly lista: Evento[] = [];
+  /** Tokens por agente e por sessão. Contados no mesmo passo da leitura: uma
+   *  segunda passada pelos mesmos GB sairia caro por nada. */
+  private readonly usoPorAgente = new Map<string, Uso[]>();
+  private readonly usoPorSessao = new Map<string, Uso[]>();
   private readonly teto: number;
   private readonly janelaMs: number;
   private readonly maxHistorico: number;
@@ -109,6 +114,16 @@ export class AoVivo {
   /** Eventos em ordem de tempo. */
   eventos(): Evento[] {
     return this.lista;
+  }
+
+  /** Custo somado: total, por agente e por sessão. */
+  custos(): { total: TotalDeCusto; porAgente: Record<string, TotalDeCusto>; porSessao: Record<string, TotalDeCusto> } {
+    const todos: Uso[] = [];
+    const porAgente: Record<string, TotalDeCusto> = {};
+    const porSessao: Record<string, TotalDeCusto> = {};
+    for (const [id, usos] of this.usoPorAgente) { porAgente[id] = somaCustos(usos); todos.push(...usos); }
+    for (const [id, usos] of this.usoPorSessao) { porSessao[id] = somaCustos(usos); todos.push(...usos); }
+    return { total: somaCustos(todos), porAgente, porSessao };
   }
 
   /** Uma volta: procura arquivos novos e lê o que cresceu. */
@@ -276,6 +291,14 @@ export class AoVivo {
         for (const l of linhas) {
           if (f.cortado) { f.cortado = false; continue; }
           if (!l) continue;
+          const uso = extraiUso(l);
+          if (uso) {
+            const mapa = f.tipo === "ag" ? this.usoPorAgente : this.usoPorSessao;
+            const chave = f.tipo === "ag" ? (f.run?.id ?? "?") : f.ctx.sessao;
+            const lista = mapa.get(chave) ?? [];
+            lista.push(uso);
+            mapa.set(chave, lista);
+          }
           if (f.tipo === "ses" && !l.includes('"type":"user"') && !l.includes('"tool_use"')) continue;
           let o: Record<string, unknown>;
           try {

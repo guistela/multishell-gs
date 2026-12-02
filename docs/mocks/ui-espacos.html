@@ -1,0 +1,1333 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multishell — UI de Espaços</title>
+<style>
+:root{
+  --bg:#0f1114; --painel:#161a1f; --borda:#262c34; --texto:#e6e9ee; --fraco:#8b95a3;
+  --azul:#4f8cff; --verde:#43c08a; --ambar:#e0a33c; --rosa:#d46a8f; --roxo:#9b7bd4;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--texto);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:10px 16px;border-bottom:1px solid var(--borda);background:var(--painel)}
+h1{font-size:14px;margin:0;font-weight:600;letter-spacing:.2px}
+.abas{display:flex;gap:4px;margin-left:8px}
+.aba{padding:5px 12px;border-radius:7px;border:1px solid transparent;background:none;color:var(--fraco);
+  cursor:pointer;font-size:13px}
+.aba[aria-selected="true"]{background:#1f2630;color:var(--texto);border-color:var(--borda)}
+.dica{margin-left:auto;font-size:12px;color:var(--fraco)}
+main{padding:0}
+.tela{display:none}
+.tela.on{display:block}
+
+/* ---------- 1. grafo ---------- */
+.grade{display:grid;grid-template-columns:1fr 330px;height:calc(100vh - 45px)}
+.palco{position:relative;overflow:hidden;background:
+  radial-gradient(circle at 30% 35%,#141a22 0,var(--bg) 60%)}
+.lateral{border-left:1px solid var(--borda);background:var(--painel);overflow:auto;padding:14px}
+.lateral h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--fraco);margin:0 0 10px}
+.no{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;
+  gap:5px;cursor:pointer}
+.bolha{border-radius:999px;display:grid;place-items:center;font-size:11px;font-weight:600;
+  border:2px solid;background:#1a2029;transition:box-shadow .15s,transform .15s}
+.no:hover .bolha{transform:scale(1.07)}
+.no.sel .bolha{box-shadow:0 0 0 4px #4f8cff33}
+.rot{font-size:11px;color:var(--fraco);max-width:120px;text-align:center}
+.e-espaco .bolha{width:74px;height:74px;border-color:var(--azul);color:#cfe0ff}
+.e-projeto .bolha{width:50px;height:50px;border-color:var(--roxo);color:#ddd0f5;font-size:10px}
+.e-agente .bolha{width:34px;height:34px;border-color:var(--verde);color:#c5efdd;font-size:9px}
+.e-pergunta .bolha{width:38px;height:38px;border-color:var(--ambar);color:#ffe2b0;
+  animation:pulsa 1.6s ease-in-out infinite}
+@keyframes pulsa{0%,100%{box-shadow:0 0 0 0 #e0a33c55}50%{box-shadow:0 0 0 9px #e0a33c00}}
+svg.linhas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+svg.linhas line{stroke:#39424e;stroke-width:1.3}
+svg.linhas line.forte{stroke:var(--azul);stroke-width:2;opacity:.85}
+svg.linhas line.espera{stroke:var(--ambar);stroke-width:2;stroke-dasharray:4 3}
+.legenda{position:absolute;left:14px;bottom:12px;display:flex;gap:14px;font-size:11px;color:var(--fraco)}
+.legenda i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;border:2px solid}
+.bl{border-left:2px solid var(--borda);padding:6px 0 6px 10px;margin:0 0 8px}
+.bl b{display:block;font-size:12px}
+.bl span{font-size:11px;color:var(--fraco)}
+.tag{display:inline-block;font-size:10px;padding:1px 7px;border-radius:999px;border:1px solid var(--borda);
+  color:var(--fraco);margin-right:4px}
+.tag.viva{border-color:var(--verde);color:var(--verde)}
+.tag.espera{border-color:var(--ambar);color:var(--ambar)}
+
+/* ---------- 2. referências ---------- */
+.doc{max-width:900px;margin:0 auto;padding:28px 24px 60px}
+.trilha{font-size:12px;color:var(--fraco);margin-bottom:6px}
+.doc h2{margin:0 0 4px;font-size:24px}
+.sub{color:var(--fraco);margin:0 0 22px;font-size:13px}
+.bloco{border:1px solid var(--borda);border-radius:10px;margin-bottom:12px;overflow:hidden;background:var(--painel)}
+.bloco header{background:#1b2027;border:0;border-bottom:1px solid var(--borda);padding:7px 12px;
+  display:flex;gap:10px;align-items:center}
+.bloco header b{font-size:12px}
+.tipo{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--roxo)}
+.bloco ul{list-style:none;margin:0;padding:4px 0}
+.bloco li{display:grid;grid-template-columns:20px 1fr auto;gap:10px;align-items:center;padding:7px 12px;
+  border-bottom:1px solid #1d222a}
+.bloco li:last-child{border-bottom:0}
+.ref{color:var(--azul);text-decoration:none;border-bottom:1px dashed #4f8cff55}
+.ref:hover{border-bottom-style:solid}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--fraco)}
+pre{margin:0;padding:12px;background:#12161b;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:12px;color:#c8d3e0;overflow:auto}
+.k{color:var(--rosa)} .t{color:var(--roxo)} .c{color:#5f6b7a}
+
+/* ---------- 3. organização (estilo paperclip) ---------- */
+.org-topo{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--borda);
+  background:var(--painel);flex-wrap:wrap}
+.org-topo .bt{font-size:12px}
+.sep{width:1px;height:20px;background:var(--borda);margin:0 4px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;padding:3px 9px;border-radius:999px;
+  border:1px solid var(--borda);color:var(--fraco);cursor:pointer;background:none}
+.chip[aria-pressed="true"]{border-color:var(--azul);color:var(--texto);background:#1d2a40}
+.tela-org{position:relative;height:calc(100vh - 45px - 41px);overflow:hidden;
+  background:#101318;background-image:radial-gradient(#1b212a 1px,transparent 1px);background-size:22px 22px}
+.zoom{position:absolute;top:12px;right:12px;z-index:5;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:30px;height:30px;border-radius:6px;border:1px solid var(--borda);background:var(--painel);
+  color:var(--texto);cursor:pointer;font-size:13px;display:grid;place-items:center}
+.zoom button:hover{background:#222a34}
+.mapa{position:absolute;inset:0;cursor:grab}
+.mapa.puxando{cursor:grabbing}
+.mapa svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.camada{position:absolute;top:0;left:0;transform-origin:0 0}
+.cartao{position:absolute;width:210px;background:var(--painel);border:1px solid var(--borda);border-radius:10px;
+  box-shadow:0 1px 2px #0006;transition:border-color .15s,box-shadow .15s}
+
+.cartao:hover{border-color:#50607a;box-shadow:0 4px 14px #0008}
+.cartao.sel{border-color:var(--azul);box-shadow:0 0 0 3px #4f8cff33}
+.cartao.pendente{border-color:var(--ambar)}
+.cab{display:flex;gap:10px;padding:10px 11px;align-items:flex-start}
+.ava{position:relative;flex:0 0 auto;width:34px;height:34px;border-radius:50%;background:#222a34;
+  display:grid;place-items:center;font-size:14px}
+.ava .luz{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;
+  border:2px solid var(--painel)}
+.luz.v{background:var(--verde)} .luz.a{background:var(--ambar)} .luz.c{background:#5a6472} .luz.r{background:#d46a6a}
+.corpo{min-width:0;flex:1}
+.corpo .nome{font-size:13px;font-weight:600;line-height:1.2;display:block;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.corpo .papel{font-size:11px;color:var(--fraco);line-height:1.3}
+.corpo .id{font-family:ui-monospace,Menlo,monospace;font-size:10px;color:#5f6b7a;margin-top:3px;display:block}
+.corpo .tarefa{font-size:11px;color:#9aa6b5;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden}
+.rodape{border-top:1px solid var(--borda);padding:7px 11px;display:flex;gap:6px;flex-wrap:wrap}
+.bt{font-size:11px;padding:3px 9px;border-radius:6px;border:1px solid var(--borda);background:#1c222a;
+  color:var(--texto);cursor:pointer}
+.bt:hover{border-color:var(--azul)}
+.bt.p{background:#1d3a63;border-color:var(--azul)}
+.bt.aviso{background:#3a2c12;border-color:var(--ambar);color:#ffdfae}
+.caixa-pergunta{border-top:1px solid var(--ambar);background:#1d1810;padding:9px 11px;border-radius:0 0 9px 9px}
+.caixa-pergunta p{margin:0 0 7px;font-size:11.5px;color:#ffe9c9}
+.medidor{height:3px;border-radius:2px;background:#2a323d;margin:0 11px 9px;overflow:hidden}
+.medidor i{display:block;height:100%;background:var(--verde)}
+.inspetor{position:absolute;left:12px;bottom:12px;width:290px;background:var(--painel);
+  border:1px solid var(--borda);border-radius:10px;padding:11px 12px;z-index:5}
+.inspetor h3{margin:0 0 2px;font-size:13px}
+.inspetor .papel{font-size:11px;color:var(--fraco);margin-bottom:8px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:11px;margin-bottom:9px}
+.kv dt{color:var(--fraco)} .kv dd{margin:0}
+.mini{font-size:10px;color:var(--fraco);margin:8px 0 4px;text-transform:uppercase;letter-spacing:.7px}
+
+/* ---- canvas vivo: feedback, input e rename ---- */
+.cartao{will-change:transform}
+.ultima{display:flex;gap:6px;align-items:baseline;font-size:10.5px;color:#8ea0b5;padding:0 11px 7px;
+  min-height:16px}
+.ultima .verbo{color:var(--verde);font-weight:600}
+.ultima.piscou{animation:flash .5s ease-out}
+@keyframes flash{from{background:#43c08a26}to{background:transparent}}
+.pulso{display:flex;gap:2px;align-items:flex-end;height:14px;padding:0 11px 6px}
+.pulso i{width:3px;background:#2f6b52;border-radius:1px;transition:height .25s}
+.nome[contenteditable="true"]{outline:1px solid var(--azul);border-radius:4px;padding:0 3px;cursor:text}
+.lapis{opacity:0;font-size:9px;color:var(--fraco);margin-left:5px}
+.cartao:hover .lapis{opacity:1}
+.entrada{border-top:1px solid var(--azul);background:#131a24;padding:8px 10px;border-radius:0 0 9px 9px;
+  display:flex;gap:6px}
+.entrada input{flex:1;min-width:0;background:#0e1319;border:1px solid var(--borda);border-radius:6px;
+  color:var(--texto);font-size:11.5px;padding:5px 8px;font-family:inherit}
+.entrada input:focus{outline:none;border-color:var(--azul)}
+.recibo{position:fixed;right:16px;bottom:16px;background:var(--painel);border:1px solid var(--verde);
+  border-left-width:3px;border-radius:8px;padding:9px 12px;font-size:12px;z-index:40;max-width:330px;
+  animation:sobe .2s ease-out}
+@keyframes sobe{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+.recibo b{display:block;font-size:11px;color:var(--verde);margin-bottom:2px}
+.recibo .mono{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#c8d3e0}
+.custo{position:absolute;right:12px;bottom:12px;background:var(--painel);border:1px solid var(--borda);
+  border-radius:8px;padding:8px 11px;font-size:11px;color:var(--fraco);z-index:5}
+.custo b{color:var(--texto)}
+
+.cartao.fixo{border-color:#6b7788}
+.alfinete{font-size:10px;opacity:.75;align-self:flex-start}
+.cartao{transition:left .28s cubic-bezier(.2,.7,.3,1),top .28s cubic-bezier(.2,.7,.3,1),
+  border-color .15s,box-shadow .15s}
+.mapa.puxando .cartao{transition:none}
+
+/* ---- selos, inbox, custos, colisão, quick switcher ---- */
+.selo{display:inline-block;min-width:16px;padding:0 5px;border-radius:999px;background:#2a323d;
+  font-size:10px;line-height:16px;text-align:center;color:var(--texto);margin-left:5px}
+.selo.quente{background:#5a2020;color:#ffc9c9}
+.aba .selo{background:var(--ambar);color:#241a08;font-weight:700}
+
+.colisao{position:absolute;z-index:4;background:#2a1414;border:1px solid #d46a6a;border-radius:8px;
+  padding:6px 9px;font-size:11px;color:#ffd4d4;max-width:230px;box-shadow:0 4px 14px #0009}
+.colisao b{display:block;font-size:10px;color:#ff9b9b;text-transform:uppercase;letter-spacing:.6px}
+.colisao .mono{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#ffe6e6}
+.colisao .bt{margin-top:5px}
+.cartao.colide{border-color:#d46a6a;box-shadow:0 0 0 3px #d46a6a22}
+
+/* inbox */
+.fila{max-width:980px;margin:0 auto;padding:18px 20px 60px}
+.fila h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--fraco);margin:18px 0 8px}
+.item{display:grid;grid-template-columns:8px 1fr auto;gap:12px;align-items:start;
+  background:var(--painel);border:1px solid var(--borda);border-radius:10px;padding:11px 13px;margin-bottom:8px}
+.item.urgente{border-color:var(--ambar)}
+.item .marca{width:8px;height:8px;border-radius:50%;margin-top:5px}
+.item .tit{font-size:13px;font-weight:600}
+.item .meta{font-size:11px;color:var(--fraco);margin-top:2px}
+.item .corpo{font-size:12px;color:#aab4c2;margin-top:6px}
+.item .bts{display:flex;gap:6px;align-items:flex-start}
+.vazio{text-align:center;color:var(--fraco);padding:40px;font-size:13px}
+
+/* custos */
+.custos{max-width:1000px;margin:0 auto;padding:18px 20px 60px}
+.cartoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:22px}
+.kpi{background:var(--painel);border:1px solid var(--borda);border-radius:10px;padding:12px 14px}
+.kpi .n{font-size:22px;font-weight:600;letter-spacing:-.5px}
+.kpi .r{font-size:11px;color:var(--fraco);margin-top:2px}
+table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
+table.tb th{text-align:left;color:var(--fraco);font-weight:600;font-size:11px;text-transform:uppercase;
+  letter-spacing:.6px;padding:6px 8px;border-bottom:1px solid var(--borda)}
+table.tb td{padding:7px 8px;border-bottom:1px solid #1d222a}
+table.tb td.num{text-align:right;font-variant-numeric:tabular-nums}
+.barra{height:6px;border-radius:3px;background:#222a34;overflow:hidden;min-width:70px}
+.barra i{display:block;height:100%;background:var(--azul)}
+.barra.cache i{background:var(--verde)}
+
+/* quick switcher */
+.qs-fundo{position:fixed;inset:0;background:#000a;z-index:60;display:none;padding-top:14vh}
+.qs-fundo.on{display:block}
+.qs{max-width:560px;margin:0 auto;background:var(--painel);border:1px solid var(--borda);
+  border-radius:12px;overflow:hidden;box-shadow:0 20px 60px #000b}
+.qs input{width:100%;border:0;background:#12161b;color:var(--texto);padding:13px 15px;font-size:14px;
+  font-family:inherit;outline:none;border-bottom:1px solid var(--borda)}
+.qs ul{list-style:none;margin:0;padding:5px;max-height:48vh;overflow:auto}
+.qs li{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;
+  padding:7px 10px;border-radius:7px;cursor:pointer;font-size:13px}
+.qs li.on{background:#1d2a40}
+.qs li .k{font-size:10px;color:var(--fraco);text-transform:uppercase;letter-spacing:.6px}
+
+/* ---- nós de arquivo e rótulo de aresta (como no painel do peers-deck) ---- */
+.arq{position:absolute;width:11px;height:11px;border-radius:50%;background:#2b3340}
+.arq{border:1.5px solid #55606f;cursor:pointer;transition:left .28s,top .28s,transform .15s}
+.arq:hover{transform:scale(1.5);border-color:var(--azul)}
+.arq.novo{animation:nasce .45s ease-out}
+.arq.quente{border-color:var(--azul);background:#1d3a63}
+.arq.colidindo{border-color:#d46a6a;background:#3a1a1a;animation:alerta 1.3s ease-in-out infinite}
+@keyframes nasce{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes alerta{0%,100%{box-shadow:0 0 0 0 #d46a6a66}50%{box-shadow:0 0 0 7px #d46a6a00}}
+.rotulo-aresta{font-size:8.5px;fill:#6f7b8a;letter-spacing:.6px;text-transform:uppercase;
+  paint-order:stroke;stroke:#101318;stroke-width:3px}
+.rotulo-aresta.destaque{fill:var(--verde)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Multishell · Espaços</h1>
+  <div class="abas" role="tablist">
+    <button class="aba" role="tab" aria-selected="true" data-tela="grafo">Grafo</button>
+    <button class="aba" role="tab" aria-selected="false" data-tela="refs">Referências</button>
+    <button class="aba" role="tab" aria-selected="false" data-tela="org">Organização</button>
+    <button class="aba" role="tab" aria-selected="false" data-tela="inbox">Inbox <span class="selo" id="selo-inbox">3</span></button>
+    <button class="aba" role="tab" aria-selected="false" data-tela="custos">Custos</button>
+  </div>
+  <span class="dica">mock navegável · dados reais da sua máquina</span>
+</header>
+
+<main>
+<!-- ================= 1. GRAFO ================= -->
+<section class="tela on" id="grafo">
+  <div class="grade">
+    <div class="palco" id="palco">
+      <svg class="linhas" id="linhas"></svg>
+      <div class="legenda">
+        <span><i style="border-color:var(--azul)"></i>espaço</span>
+        <span><i style="border-color:var(--roxo)"></i>projeto</span>
+        <span><i style="border-color:var(--verde)"></i>agente</span>
+        <span><i style="border-color:var(--ambar)"></i>espera você</span>
+      </div>
+    </div>
+    <aside class="lateral" id="lateral"></aside>
+    <div style="position:absolute;left:14px;top:12px;display:flex;gap:6px">
+      <button class="chip" id="chip-local" aria-pressed="false"
+        title="Só a vizinhança do nó escolhido, como o grafo local do Obsidian">Grafo local</button>
+      <button class="chip" id="chip-soltos" aria-pressed="false"
+        title="Projetos que aparecem em dois espaços e ninguém ligou">Menções não ligadas <span class="selo">2</span></button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 2. REFERÊNCIAS ================= -->
+<section class="tela" id="refs">
+  <div class="doc">
+    <div class="trilha">Espaços › <span class="ref">Peers</span></div>
+    <h2>Peers</h2>
+    <p class="sub">perfil <span class="mono">work</span> · 15 shells · 5 projetos · 1 resposta esperada</p>
+
+    <div class="bloco">
+      <header><b>Projetos</b> <span class="tipo">Ref&lt;Projeto&gt;[]</span></header>
+      <ul>
+        <li><span>📁</span><span><a class="ref" href="#">peers-deck</a> <span class="tag viva">4 agentes</span></span><span class="mono">feat/laser-no-visor</span></li>
+        <li><span>📁</span><span><a class="ref" href="#">beacon</a></span><span class="mono">main</span></li>
+        <li><span>📁</span><span><a class="ref" href="#">porto-frame-cloud</a></span><span class="mono">main</span></li>
+        <li><span>📁</span><span><a class="ref" href="#">finops-governanca</a></span><span class="mono">main</span></li>
+        <li><span>📁</span><span><a class="ref" href="#">deck-learning-shot</a></span><span class="mono">main</span></li>
+      </ul>
+    </div>
+
+    <div class="bloco">
+      <header><b>Shells</b> <span class="tipo">Ref&lt;Shell&gt;[]</span>
+        <span class="nota" style="margin-left:auto">um shell = uma execução de agente</span></header>
+      <ul>
+        <li><span class="pt v"></span><span><a class="ref" href="#">shell c492eb71</a> — <span class="mono">peers-deck</span></span><span class="tag viva">trabalhando</span></li>
+        <li><span class="pt a"></span><span><a class="ref" href="#">shell dc1bdf11</a> — <span class="mono">peers-deck</span></span><span class="tag espera">espera você</span></li>
+        <li><span class="pt c"></span><span><a class="ref" href="#">shell abae475c</a> — <span class="mono">beacon</span></span><span class="tag">parado</span></li>
+      </ul>
+    </div>
+
+    <div class="bloco">
+      <header><b>Citado por</b> <span class="tipo">Backlink[]</span>
+        <span class="nota" style="margin-left:auto">quem aponta para este espaço</span></header>
+      <ul>
+        <li><span>↩</span><span><a class="ref" href="#">Opin</a> — compartilha <span class="mono">opin-jira</span></span><span class="mono">2 arquivos</span></li>
+        <li><span>↩</span><span><a class="ref" href="#">Multishell-gs</a> — o painel nasceu de <span class="mono">peers-deck</span></span><span class="mono">1 porta</span></li>
+      </ul>
+    </div>
+
+    <div class="bloco">
+      <header><b>O tipo por trás desta página</b> <span class="tipo">typesafe</span></header>
+      <pre><span class="c">// Toda referência da tela é um Ref tipado. Link quebrado não compila.</span>
+<span class="k">type</span> <span class="t">Ref</span>&lt;T <span class="k">extends</span> Entidade&gt; = { tipo: T[<span class="t">"tipo"</span>]; id: T[<span class="t">"id"</span>] };
+
+<span class="k">interface</span> <span class="t">Espaco</span> {
+  tipo: <span class="t">"espaco"</span>; id: EspacoId; nome: <span class="t">string</span>;
+  projetos: <span class="t">Ref</span>&lt;Projeto&gt;[];
+  shells:   <span class="t">Ref</span>&lt;Shell&gt;[];
+  <span class="c">// backlinks são derivados, nunca escritos à mão</span>
+  citadoPor: <span class="k">readonly</span> <span class="t">Ref</span>&lt;Entidade&gt;[];
+}
+
+<span class="k">interface</span> <span class="t">Shell</span> {
+  tipo: <span class="t">"shell"</span>; id: ShellId;
+  espaco: <span class="t">Ref</span>&lt;Espaco&gt;; projeto: <span class="t">Ref</span>&lt;Projeto&gt;;
+  agentes: <span class="t">Ref</span>&lt;Agente&gt;[];
+  espera: <span class="t">Pergunta</span> | <span class="k">null</span>;   <span class="c">// resposta esperada de você</span>
+}</pre>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 3. ORGANIZAÇÃO ================= -->
+<section class="tela" id="org">
+  <div class="org-topo">
+    <button class="chip" aria-pressed="true" data-f="todos">Todos</button>
+    <button class="chip" aria-pressed="false" data-f="rodando">Trabalhando</button>
+    <button class="chip" aria-pressed="false" data-f="espera">Espera você</button>
+    <button class="chip" aria-pressed="false" data-f="parado">Parado</button>
+    <span class="sep"></span>
+    <span style="font-size:11px;color:var(--fraco)">layout</span>
+    <button class="chip" aria-pressed="true" data-alg="arvore">Árvore</button>
+    <button class="chip" aria-pressed="false" data-alg="forca">Força</button>
+    <button class="chip" aria-pressed="false" data-alg="radial">Radial</button>
+    <button class="bt" id="soltar" title="Devolve ao algoritmo os cards que você arrastou">Soltar fixos</button>
+    <button class="bt" id="salvar-layout" title="Guarda a sua arrumação">Salvar arranjo</button>
+    <span class="sep"></span>
+    <button class="chip" id="chip-colisao" aria-pressed="true" title="Dois agentes mexendo no mesmo arquivo agora">Colisões <span class="selo quente">2</span></button>
+    <span class="sep"></span>
+    <button class="bt">Exportar time</button>
+    <button class="bt">Importar time</button>
+    <span class="sep"></span>
+    <span class="dica" id="org-resumo"></span>
+  </div>
+
+  <div class="tela-org">
+    <div class="zoom">
+      <button id="zmais" title="Aproximar">+</button>
+      <button id="zmenos" title="Afastar">−</button>
+      <button id="zfit" title="Enquadrar" style="font-size:10px">⤢</button>
+    </div>
+    <div class="mapa" id="mapa">
+      <svg id="fios"><g id="gfios"></g></svg>
+      <div class="camada" id="camada"></div>
+    </div>
+    <div class="inspetor" id="inspetor"></div>
+    <div class="custo" id="custo">—</div>
+  </div>
+</section>
+
+<!-- ================= 4. INBOX ================= -->
+<section class="tela" id="inbox">
+  <div class="fila" id="fila"></div>
+</section>
+
+<!-- ================= 5. CUSTOS ================= -->
+<section class="tela" id="custos">
+  <div class="custos" id="painel-custos"></div>
+</section>
+
+<!-- ---- quick switcher (Cmd+O) ---- -->
+<div class="qs-fundo" id="qsf">
+  <div class="qs">
+    <input id="qsi" placeholder="ir para espaço, shell, agente ou projeto…  (Esc fecha)">
+    <ul id="qsl"></ul>
+  </div>
+</div>
+</main>
+
+<script>
+
+// ---------- helpers + stream ao vivo ----------
+function acha(id){ let r=null; (function anda(n){ if(n.id===id) r=n; (n.filhos||[]).forEach(anda); })(TIME); return r; }
+function shellDe(id){
+  let pai=null;
+  (function anda(n,p){ if(n.id===id) pai=(n.nome||"").startsWith("shell")?n:p; (n.filhos||[]).forEach(c=>anda(c,n)); })(TIME,null);
+  return pai ? pai.nome : id;
+}
+let reciboTimer;
+function recibo(titulo,texto){
+  document.querySelector(".recibo")?.remove();
+  const d=document.createElement("div");
+  d.className="recibo";
+  d.innerHTML=`<b>${titulo}</b><span class="mono">${texto}</span>`;
+  document.body.appendChild(d);
+  clearTimeout(reciboTimer); reciboTimer=setTimeout(()=>d.remove(),2600);
+}
+
+// Fluxo ao vivo simulado. Na implementação isto vem do tailer de transcripts,
+// que é push: nenhum card faz polling próprio.
+// Cada ação tem tipo e, quando mexe em arquivo, um alvo. É o que faz o grafo
+// crescer enquanto o time trabalha, como no painel do peers-deck.
+const VERBOS=[
+  ["editou","src-v2/rotas/membros.ts"], ["editou","functions/src/share.ts"],
+  ["editou","src/App.tsx"],             ["leu","docs/CONTRATO-API.md"],
+  ["leu","package.json"],               ["commitou","src-v2/rotas/membros.ts"],
+  ["rodou",null],                       ["buscou",null], ["usou",null],
+];
+const SEM_ALVO={rodou:"npm test",buscou:"rotaMembros",usou:"ToolSearch"};
+let custo={tokens:0,chamadas:0};
+
+/* Performance: só o pedaço que mudou é tocado. Nada de repintar a árvore a
+   cada evento — era exatamente isso que fritava a CPU no app. */
+function aplicaEvento(id){
+  const n=acha(id); if(!n||n.estado!=="rodando") return;
+  const [k,alvo]=VERBOS[Math.floor(Math.random()*VERBOS.length)];
+  const x = alvo || SEM_ALVO[k] || k;
+  n.ultima={k,x};
+
+  // Ação com arquivo faz o grafo crescer. Nó novo reaquece; repetição só soma.
+  let nasceu=false;
+  if(alvo){
+    const aid="arq:"+alvo;
+    let a=arquivos.get(aid);
+    if(!a){ a={id:aid,rot:alvo.split("/").pop(),caminho:alvo,agentes:new Set(),ultimo:0};
+            arquivos.set(aid,a); nasceu=true; }
+    if(!a.agentes.has(id)){ a.agentes.add(id); nasceu=true; }
+    a.ultimo=Date.now();
+    const chave=id+">"+aid;
+    const v=vivas.get(chave);
+    if(v){ v.peso++; v.ultimo=Date.now(); if(v.k!==k) v.k=k; }
+    else { vivas.set(chave,{de:id,para:aid,k,peso:1,ultimo:Date.now()}); nasceu=true; }
+  }
+  n.pulso=[...(n.pulso||Array(14).fill(2)).slice(1), 3+Math.random()*11];
+  if(n.progresso!=null) n.progresso=Math.min(99, n.progresso+Math.random()*2);
+  custo.chamadas++; custo.tokens+=Math.round(400+Math.random()*2600);
+
+  const el=camada.querySelector(`[data-ultima="${id}"]`);
+  if(el){ el.innerHTML=`<span class="verbo">${k}</span><span>${x}</span>`;
+          el.classList.remove("piscou"); void el.offsetWidth; el.classList.add("piscou"); }
+  const pu=camada.querySelector(`[data-pulso="${id}"]`);
+  if(pu) pu.innerHTML=n.pulso.map(h=>`<i style="height:${h}px"></i>`).join("");
+  const med=camada.querySelector(`[data-id="${id}"] .medidor i`);
+  if(med&&n.progresso!=null) med.style.width=n.progresso+"%";
+  // De propósito, o evento NÃO mexe no layout. Reaquecer a cada ação deixava a
+  // simulação ligada para sempre, e isso é CPU queimada. Quem mostra atividade
+  // é o pulso e a linha da última ação, dentro do card.
+  if(nasceu){
+    // Estrutura nova: recoloca e reaquece. Acontece algumas dezenas de vezes
+    // por sessão, não a cada evento.
+    pintaOrg();
+    reaquece(0.35);
+    camada.querySelector(`[data-id="arq:${alvo}"]`)?.classList.add("novo");
+  }else{
+    // Só o peso mudou: redesenha os fios e para por aí.
+    pintaFios(planos().arestas);
+  }
+
+  const c=document.getElementById("custo");
+  if(c) c.innerHTML=`<b>${custo.chamadas}</b> chamadas · <b>${(custo.tokens/1000).toFixed(1)}k</b> tokens · <b>6</b> agentes`;
+}
+
+let relogioVivo=null;
+function ligaVivo(){
+  if(relogioVivo) return;
+  const ativos=[]; (function anda(n){ if(n.estado==="rodando"&&n.id!=="voce") ativos.push(n.id); (n.filhos||[]).forEach(anda); })(TIME);
+  relogioVivo=setInterval(()=>{
+    if(!document.getElementById("org").classList.contains("on")) return; // aba fechada não gasta nada
+    aplicaEvento(ativos[Math.floor(Math.random()*ativos.length)]);
+  },700);
+}
+
+// ---------- dados reais ----------
+const ESPACOS = [
+  {id:"peers", n:"Peers", shells:15, projetos:["peers-deck","beacon","porto-frame-cloud","finops-governanca","deck-learning-shot"], agentes:["arquiteto-chefe","dev-senior","qa-acesso-clientes"], espera:1},
+  {id:"insa", n:"Insa App", shells:3, projetos:["personal-insanos-app","personal-combate-insano"], agentes:["Explore"], espera:0},
+  {id:"opin", n:"Opin", shells:5, projetos:["opin","opin-jira"], agentes:["general-purpose"], espera:0},
+  {id:"ms", n:"Multishell-gs", shells:1, projetos:["personal-multishell-gs"], agentes:[], espera:0},
+  {id:"am", n:"ActivityMon+", shells:3, projetos:[], agentes:[], espera:0},
+  {id:"vg", n:"Video Gen", shells:1, projetos:["personal-video-gen"], agentes:[], espera:0},
+];
+const PONTES = [["peers","opin","opin-jira"],["ms","peers","painel ao vivo"]];
+
+const palco = document.getElementById("palco");
+const svg = document.getElementById("linhas");
+const lateral = document.getElementById("lateral");
+const nos = [];
+
+function põe(id, tipo, rot, x, y, dados){
+  const el = document.createElement("div");
+  el.className = `no e-${tipo}`;
+  el.style.left = x+"%"; el.style.top = y+"%";
+  el.innerHTML = `<div class="bolha">${tipo==="espaco"?rot.slice(0,10):""}</div><div class="rot">${rot}</div>`;
+  el.onclick = () => seleciona(id);
+  palco.appendChild(el);
+  nos.push({id,tipo,rot,x,y,el,dados});
+  return el;
+}
+
+// espaços num anel, projetos e agentes em volta do seu espaço
+const R = 27, CX = 46, CY = 48;
+ESPACOS.forEach((e,i)=>{
+  const a = (i/ESPACOS.length)*Math.PI*2 - Math.PI/2;
+  const x = CX + Math.cos(a)*R, y = CY + Math.sin(a)*R*1.35;
+  põe(e.id,"espaco",e.n,x,y,e);
+  e.projetos.slice(0,3).forEach((p,j)=>{
+    const aa = a + (j-1)*0.3;
+    põe(e.id+":"+p,"projeto",p.replace("personal-",""),
+        x+Math.cos(aa)*12, y+Math.sin(aa)*15, {pai:e});
+  });
+  e.agentes.slice(0,2).forEach((g,j)=>{
+    const aa = a + (j-0.5)*0.5 + 0.9;
+    põe(e.id+":ag:"+g, e.espera&&j===0?"pergunta":"agente", g,
+        x+Math.cos(aa)*18, y+Math.sin(aa)*21, {pai:e});
+  });
+});
+
+function posNoGrafo(n){ const r=palco.getBoundingClientRect();
+  return {x:n.x/100*r.width, y:n.y/100*r.height}; }
+
+function desenha(sel){
+  svg.innerHTML = "";
+  const liga=(a,b,cls)=>{
+    const A=posNoGrafo(a),B=posNoGrafo(b);
+    svg.insertAdjacentHTML("beforeend",
+      `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" class="${cls||""}"/>`);
+  };
+  for(const n of nos){
+    if(n.tipo==="espaco") continue;
+    const pai = nos.find(m=>m.id===n.id.split(":")[0]);
+    if(pai) liga(pai,n, n.tipo==="pergunta"?"espera":(sel&&sel.startsWith(pai.id)?"forte":""));
+  }
+  for(const [a,b] of PONTES){
+    const A=nos.find(n=>n.id===a), B=nos.find(n=>n.id===b);
+    if(A&&B) liga(A,B,"forte");
+  }
+}
+
+function seleciona(id){
+  nos.forEach(n=>n.el.classList.toggle("sel", n.id===id));
+  const base = id.split(":")[0];
+  const e = ESPACOS.find(x=>x.id===base);
+  const pontes = PONTES.filter(p=>p[0]===base||p[1]===base);
+  lateral.innerHTML = `
+    <h2>Selecionado</h2>
+    <div class="bl"><b>${e.n}</b><span>${e.shells} shells · ${e.projetos.length} projetos</span></div>
+    ${e.espera?`<div class="bl" style="border-color:var(--ambar)"><b>Espera você</b>
+      <span>1 shell parado aguardando resposta</span>
+      <div style="margin-top:6px"><button class="bt p">Responder agora</button></div></div>`:""}
+    <h2 style="margin-top:16px">Projetos</h2>
+    ${e.projetos.map(p=>`<div class="bl"><b>${p.replace("personal-","")}</b><span>projeto</span></div>`).join("")||'<div class="bl"><span>nenhum</span></div>'}
+    <h2 style="margin-top:16px">Citado por</h2>
+    ${pontes.length?pontes.map(p=>{
+      const o = ESPACOS.find(x=>x.id===(p[0]===base?p[1]:p[0]));
+      return `<div class="bl"><b>${o.n}</b><span>${p[2]}</span></div>`;
+    }).join(""):'<div class="bl"><span>nenhum</span></div>'}
+    <h2 style="margin-top:16px">Ações entre shells</h2>
+    <div class="acoes" style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="bt p">Abrir shells</button>
+      <button class="bt">Mover projeto</button>
+      <button class="bt">Comparar espaços</button>
+    </div>`;
+  desenha(id);
+  aplicaGrafoLocal();
+}
+
+
+// ---- grafo local: só a vizinhança, como no Obsidian ----
+let soLocal=false, soltos=false;
+function aplicaGrafoLocal(){
+  const base=(nos.find(n=>n.el.classList.contains("sel"))||{id:""}).id.split(":")[0];
+  for(const n of nos){
+    const vizinho = !soLocal || n.id.split(":")[0]===base ||
+      PONTES.some(([a,b])=>(a===base&&n.id===b)||(b===base&&n.id===a));
+    n.el.style.opacity = vizinho ? "1" : "0.12";
+    n.el.style.pointerEvents = vizinho ? "auto" : "none";
+  }
+  svg.style.opacity = soLocal ? "0.35" : "1";
+}
+document.getElementById("chip-local").onclick=function(){
+  soLocal=!soLocal; this.setAttribute("aria-pressed",soLocal); aplicaGrafoLocal(); };
+document.getElementById("chip-soltos").onclick=function(){
+  soltos=!soltos; this.setAttribute("aria-pressed",soltos);
+  lateral.insertAdjacentHTML("afterbegin", soltos?`<div id="soltos-box">
+    <h2>Menções não ligadas</h2>
+    <div class="bl" style="border-color:var(--roxo)"><b>opin-jira</b>
+      <span>citado em Peers e Opin · nenhuma ligação</span>
+      <div style="margin-top:6px"><button class="bt p">Ligar</button></div></div>
+    <div class="bl" style="border-color:var(--roxo)"><b>docs/CONTRATO-API.md</b>
+      <span>tocado por Multishell-gs e Peers</span>
+      <div style="margin-top:6px"><button class="bt p">Ligar</button></div></div></div>`:"");
+  if(!soltos) document.getElementById("soltos-box")?.remove(); };
+
+addEventListener("resize", ()=>desenha());
+desenha(); seleciona("peers");
+
+
+// ================= 3. ORGANIZAÇÃO: canvas com layouts trocáveis =================
+// Três algoritmos sobre o MESMO grafo, como no Neo4j Browser. O card tem altura
+// variável (input aberto, pergunta, ações), então a altura é MEDIDA, nunca
+// chutada: altura fixa era o que fazia um card entrar por cima do outro.
+const LARG=210, VAO_X=26, VAO_Y=56;
+
+const TIME = {
+  id:"voce", nome:"Você", papel:"dono", icone:"🧑‍💻", estado:"espera", ref:"1 resposta pendente",
+  filhos:[
+    { id:"c492eb71", nome:"shell c492eb71", papel:"peers-deck · feat/laser-no-visor", icone:"▦",
+      estado:"rodando", tarefa:"Rotas como cidadão de 1ª classe + diálogo de compartilhar",
+      progresso:72, acoes:["Abrir terminal","Mover p/ Opin","Pausar"],
+      filhos:[
+        { id:"ab32703", nome:"arquiteto-chefe", papel:"78 chamadas · 12 min", icone:"◆", estado:"rodando",
+          tarefa:"Estudo do quadro de projeto; worklog em docs/agentes/", progresso:60,
+          acoes:["Ver trilha","Encerrar"] },
+        { id:"a1c9766", nome:"dev-senior", papel:"32 chamadas · 4 min", icone:"◆", estado:"rodando",
+          tarefa:"Dashboard dos agentes (A0)", progresso:35,
+          acoes:["Ver trilha","Passar p/ dc1bdf11"] },
+        { id:"a4a0d87", nome:"Explore", papel:"11 chamadas · 1 min", icone:"◇", estado:"rodando",
+          tarefa:"Mapear admin de design e papéis", progresso:80, acoes:["Ver trilha"] },
+      ] },
+    { id:"dc1bdf11", nome:"shell dc1bdf11", papel:"peers-deck · fix/rota-membros", icone:"▦",
+      estado:"espera", tarefa:"Correção da rota de membros do projeto",
+      pergunta:"Aplico a correção em produção ou abro PR?",
+      opcoes:["Abrir PR","Aplicar","Responder com texto…"], espera_ha:"4 min",
+      acoes:["Abrir terminal","Adiar"],
+      filhos:[
+        { id:"ad383a6", nome:"qa-acesso-clientes", papel:"56 chamadas · 9 min", icone:"◆", estado:"espera",
+          tarefa:"QA de acesso de clientes antes do release", acoes:["Ver trilha"] },
+      ] },
+    { id:"abae475", nome:"shell abae475c", papel:"beacon · main", icone:"▦", estado:"parado",
+      tarefa:"Sem sinal há 2 h", acoes:["Retomar","Arquivar","Clonar p/ Insa App"], filhos:[] },
+    { id:"opin01", nome:"shell e294a0e9", papel:"opin-jira · main", icone:"▦", estado:"rodando",
+      tarefa:"Conta pessoas no Jira por time", progresso:20,
+      acoes:["Abrir terminal","Mover p/ Peers"],
+      filhos:[
+        { id:"af0562e", nome:"general-purpose", papel:"24 chamadas", icone:"◇", estado:"rodando",
+          tarefa:"Publica grafo no Peers Deck", progresso:45, acoes:["Ver trilha"] },
+      ] },
+  ]
+};
+
+const LUZ={rodando:"v",espera:"a",parado:"c",falhou:"r"};
+const ROTULO={rodando:"trabalhando",espera:"espera você",parado:"parado",falhou:"falhou"};
+
+let zoom=1, panX=0, panY=0, filtro="todos", selecionado=null, aberto=null;
+let algoritmo="arvore";
+/** Card que está na mão agora. A física não mexe nele. */
+let arrastando=null;
+/** Arquivos que os agentes tocaram. Nascem durante a execução, como no painel
+ *  do peers-deck: o grafo cresce enquanto o time trabalha. */
+const arquivos=new Map();   // "arq:caminho" -> {id,rot,agentes:Set,ultimo}
+/** Arestas vivas agente→arquivo, com o tipo e quantas vezes. */
+const vivas=new Map();      // "de>para" -> {de,para,k,peso,ultimo}
+/** Altura real de cada card, medida depois de pintar. */
+const alturas=new Map();
+/** Quem você arrastou na mão. Posição manual vence o algoritmo. */
+const fixados=new Map();
+/** Posição corrente de cada nó. */
+let pos=new Map();
+
+const camada=document.getElementById("camada");
+const gfios=document.getElementById("gfios");
+const mapa=document.getElementById("mapa");
+
+const alt=(id)=>alturas.get(id)||108;
+
+function aplicaFiltro(n){
+  const bate = filtro==="todos" || n.estado===filtro;
+  const filhos=(n.filhos||[]).map(aplicaFiltro);
+  n._vis = bate || filhos.some(c=>c._vis!==false);
+  return n;
+}
+
+function planos(){
+  const out=[],arestas=[];
+  (function anda(n,pai,prof){
+    if(n._vis===false) return;
+    out.push({ref:n,id:n.id,prof});
+    if(pai) arestas.push([pai.id,n.id]);
+    (n.filhos||[]).forEach(c=>anda(c,n,prof+1));
+  })(TIME,null,0);
+  // Arquivos entram como nós pequenos, pendurados em quem os tocou.
+  const visiveis=new Set(out.map(n=>n.id));
+  for(const a of arquivos.values()){
+    if(![...a.agentes].some(id=>visiveis.has(id))) continue;
+    out.push({ref:a,id:a.id,prof:99,arquivo:true});
+  }
+  return {nos:out,arestas};
+}
+
+/** Arestas desenhadas: as da árvore mais as vivas agente→arquivo. */
+function arestasVivas(arestasArvore){
+  const visiveis=new Set([...pos.keys()]);
+  const extra=[...vivas.values()].filter(v=>visiveis.has(v.de)&&visiveis.has(v.para));
+  return {arvore:arestasArvore, vivas:extra};
+}
+
+// ---------- algoritmo 1: árvore (altura medida por nível) ----------
+function layoutArvore(nos){
+  const porProf=new Map();
+  for(const n of nos){ (porProf.get(n.prof)||porProf.set(n.prof,[]).get(n.prof)).push(n); }
+  // Y de cada nível: soma das alturas máximas dos níveis acima.
+  const yDe=new Map(); let y=0;
+  for(const prof of [...porProf.keys()].sort((a,b)=>a-b)){
+    yDe.set(prof,y);
+    y += Math.max(...porProf.get(prof).map(n=>alt(n.id))) + VAO_Y;
+  }
+  const largura=(n)=>{
+    const f=(n.ref.filhos||[]).filter(c=>c._vis!==false);
+    if(!f.length) return LARG;
+    const sub=f.map(c=>largura({ref:c}));
+    return Math.max(LARG, sub.reduce((s,v)=>s+v,0)+(f.length-1)*VAO_X);
+  };
+  const p=new Map();
+  (function coloca(n,x){
+    const total=largura(n);
+    p.set(n.ref.id,{x:x+(total-LARG)/2,y:yDe.get(n.prof)});
+    const f=(n.ref.filhos||[]).filter(c=>c._vis!==false);
+    if(!f.length) return;
+    const larguras=f.map(c=>largura({ref:c}));
+    const lf=larguras.reduce((s,v)=>s+v,0)+(f.length-1)*VAO_X;
+    let cx=x+(total-lf)/2;
+    f.forEach((c,i)=>{ coloca({ref:c,prof:n.prof+1},cx); cx+=larguras[i]+VAO_X; });
+  })(nos[0],0);
+  return p;
+}
+
+// ---------- algoritmo 2: força (estilo Neo4j) ----------
+// Simulação de verdade: ela esfria sozinha e PARA. Parada, custa zero.
+// Qualquer mexida reaquece. Era isto que faltava — antes eu rodava 220 passos
+// uma vez e congelava, e por isso o grafo parecia morto.
+const ALVO_LIGADO=240, REPULSAO=19000, ATRITO=0.82;
+let alfa=0, quadro=null;
+
+function sementeForca(nos){
+  const p=new Map();
+  nos.forEach((n,i)=>{
+    const a=(i/nos.length)*Math.PI*2;
+    const velho=pos.get(n.id);
+    p.set(n.id, velho ? {...velho, vx:0, vy:0}
+                      : {x:420+Math.cos(a)*300, y:300+Math.sin(a)*240, vx:0, vy:0});
+  });
+  return p;
+}
+
+/** Um passo da física. Devolve quanto o grafo ainda se mexeu. */
+function passoForca(nos,arestas){
+  const liga=new Set(arestas.map(([a,b])=>a+">"+b));
+  const minimo=LARG+VAO_X+30;
+  for(const a of nos){
+    const A=pos.get(a.id); if(!A) continue;
+    for(const b of nos){
+      if(a.id===b.id) continue;
+      const B=pos.get(b.id); if(!B) continue;
+      let dx=B.x-A.x, dy=B.y-A.y;
+      const d=Math.hypot(dx,dy)||1; dx/=d; dy/=d;
+      const rep=REPULSAO/(d*d);
+      B.vx+=dx*rep; B.vy+=dy*rep; A.vx-=dx*rep; A.vy-=dy*rep;
+      // Empurrão duro de perto: é o que impede um card de entrar no outro.
+      if(d<minimo){ const e=(minimo-d)*0.45;
+        B.vx+=dx*e; B.vy+=dy*e; A.vx-=dx*e; A.vy-=dy*e; }
+      if(liga.has(a.id+">"+b.id)||liga.has(b.id+">"+a.id)){
+        const f=(d-ALVO_LIGADO)*0.010;
+        B.vx-=dx*f; B.vy-=dy*f; A.vx+=dx*f; A.vy+=dy*f;
+      }
+    }
+  }
+  let mexeu=0;
+  for(const n of nos){
+    const P=pos.get(n.id); if(!P) continue;
+    if(fixados.has(n.id)||n.id===arrastando){ P.vx=P.vy=0; continue; }
+    P.vx*=ATRITO; P.vy*=ATRITO;
+    P.x+=P.vx*alfa; P.y+=P.vy*alfa;
+    mexeu+=Math.abs(P.vx)+Math.abs(P.vy);
+  }
+  return mexeu;
+}
+
+/** Reaquece: toda mexida sua faz o grafo se reorganizar de novo. */
+function reaquece(a=0.7){
+  if(algoritmo!=="forca") return;
+  alfa=Math.max(alfa,a);
+  if(!quadro) quadro=requestAnimationFrame(rodaForca);
+}
+
+function rodaForca(){
+  quadro=null;
+  if(algoritmo!=="forca" || !document.getElementById("org").classList.contains("on")){ alfa=0; return; }
+  const {nos,arestas}=planos();
+  passoForca(nos,arestas);
+  // Mover só os cards: nada de repintar HTML a cada quadro.
+  for(const n of nos){
+    const P=pos.get(n.id); if(!P) continue;
+    const el=camada.querySelector(`[data-id="${n.id}"]`);
+    if(el){ el.style.left=P.x+"px"; el.style.top=P.y+"px"; }
+  }
+  pintaFios(arestas);
+  pintaColisoes();
+  alfa*=0.965;
+  // Abaixo disso o olho não vê diferença. Parar aqui é o que torna isto barato.
+  if(alfa>0.02) quadro=requestAnimationFrame(rodaForca);
+  else alfa=0;
+}
+
+function layoutForca(nos,arestas){
+  pos=sementeForca(nos);
+  // Alguns passos antes do primeiro quadro, para não nascer embolado.
+  const guarda=alfa; alfa=1;
+  for(let i=0;i<60;i++) passoForca(nos,arestas);
+  alfa=guarda;
+  reaquece(0.9);
+  return pos;
+}
+
+// ---------- algoritmo 3: radial ----------
+function layoutRadial(nos){
+  const p=new Map(), porProf=new Map();
+  for(const n of nos){ (porProf.get(n.prof)||porProf.set(n.prof,[]).get(n.prof)).push(n); }
+  for(const [prof,lista] of porProf){
+    if(prof===0){ p.set(lista[0].id,{x:0,y:0}); continue; }
+    // Raio cresce com o nível e com quantos cabem sem encostar.
+    const r=Math.max(prof*300, (lista.length*(LARG+VAO_X))/(2*Math.PI));
+    lista.forEach((n,i)=>{
+      const a=(i/lista.length)*Math.PI*2 - Math.PI/2;
+      p.set(n.id,{x:Math.cos(a)*r, y:Math.sin(a)*r});
+    });
+  }
+  return p;
+}
+
+/** Arquivo não entra no algoritmo principal: ele orbita quem o tocou. */
+function poeArquivos(p){
+  const porDono=new Map();
+  for(const a of arquivos.values()){
+    const dono=[...a.agentes].find(id=>p.has(id));
+    if(!dono) continue;
+    (porDono.get(dono)||porDono.set(dono,[]).get(dono)).push(a);
+  }
+  for(const [dono,lista] of porDono){
+    const D=p.get(dono);
+    lista.forEach((a,i)=>{
+      const ang=(i/Math.max(6,lista.length))*Math.PI*2 - Math.PI/2;
+      const raio=78+Math.min(40,lista.length*3);
+      p.set(a.id,{x:D.x+LARG/2+Math.cos(ang)*raio, y:D.y+alt(dono)/2+Math.sin(ang)*raio});
+    });
+  }
+  return p;
+}
+
+function calculaLayout(){
+  aplicaFiltro(TIME);
+  const {nos,arestas}=planos();
+  let p = algoritmo==="forca" ? layoutForca(nos,arestas)
+        : algoritmo==="radial" ? layoutRadial(nos)
+        : layoutArvore(nos);
+  poeArquivos(p);
+  // Quem foi arrastado fica onde você largou.
+  for(const [id,xy] of fixados) if(p.has(id)) p.set(id,{...xy});
+  pos=p;
+  return {nos,arestas};
+}
+
+function pintaFios(arestas){
+  const partes=[];
+  const caminho=(P,C,idPai,idFilho,cor,tr)=>{
+    if(algoritmo==="arvore"){
+      const x1=P.x+LARG/2, y1=P.y+alt(idPai), x2=C.x+LARG/2, y2=C.y, m=(y1+y2)/2;
+      return {d:`M ${x1} ${y1} L ${x1} ${m} L ${x2} ${m} L ${x2} ${y2}`, mx:(x1+x2)/2, my:m};
+    }
+    const x1=P.x+LARG/2, y1=P.y+alt(idPai)/2, x2=C.x+LARG/2, y2=C.y+alt(idFilho)/2;
+    return {d:`M ${x1} ${y1} L ${x2} ${y2}`, mx:(x1+x2)/2, my:(y1+y2)/2};
+  };
+
+  for(const [pa,ca] of arestas){
+    const P=pos.get(pa),C=pos.get(ca); if(!P||!C) continue;
+    const filho=acha(ca);
+    const cor = filho?.estado==="espera" ? "var(--ambar)" : "var(--borda)";
+    const tr = filho?.estado==="espera" ? 'stroke-dasharray="4 3"' : "";
+    const c=caminho(P,C,pa,ca,cor,tr);
+    partes.push(`<path d="${c.d}" fill="none" stroke="${cor}" stroke-width="1.5" ${tr}/>`);
+    partes.push(`<text class="rotulo-aresta" x="${c.mx}" y="${c.my-4}" text-anchor="middle">delegou</text>`);
+  }
+
+  // Arestas vivas: agente → arquivo, com o tipo da interação e quantas vezes.
+  const agora=Date.now();
+  for(const v of vivas.values()){
+    const P=pos.get(v.de), C=pos.get(v.para); if(!P||!C) continue;
+    const recente = agora - v.ultimo < 2500;
+    const cor = v.k==="editou"||v.k==="commitou" ? "var(--azul)"
+              : v.k==="entregou" ? "var(--verde)" : "#3c4654";
+    const x1=P.x+LARG/2, y1=P.y+alt(v.de)/2, x2=C.x+5, y2=C.y+5;
+    partes.push(`<path d="M ${x1} ${y1} L ${x2} ${y2}" fill="none" stroke="${cor}"
+      stroke-width="${recente?2:1}" opacity="${recente?0.95:0.4}"/>`);
+    partes.push(`<text class="rotulo-aresta ${recente?"destaque":""}"
+      x="${(x1+x2)/2}" y="${(y1+y2)/2-3}" text-anchor="middle">${v.k}${v.peso>1?" ×"+v.peso:""}</text>`);
+  }
+  gfios.innerHTML=partes.join("");
+}
+
+function corpoDoCard(n){
+  const pend = n.estado==="espera" && n.pergunta;
+  return `
+    <div class="cab">
+      <div class="ava">${n.icone}<i class="luz ${LUZ[n.estado]}"></i></div>
+      <div class="corpo">
+        <span class="nome" data-nome="${n.id}">${n.nome}</span>${n.id!=="voce"?'<span class="lapis">✎</span>':""}
+        <span class="papel">${n.papel}</span>
+        ${n.id!=="voce"?`<span class="id">${n.id}</span>`:""}
+        ${n.tarefa?`<span class="tarefa">${n.tarefa}</span>`:""}
+        ${n.ref?`<span class="tarefa">${n.ref}</span>`:""}
+      </div>
+      ${fixados.has(n.id)?'<span class="alfinete" title="posição fixa — duplo clique no card solta">📌</span>':""}
+    </div>
+    ${n.progresso!=null?`<div class="medidor"><i style="width:${n.progresso}%"></i></div>`:""}
+    ${n.estado==="rodando"?`<div class="pulso" data-pulso="${n.id}">${
+        (n.pulso||Array(14).fill(2)).map(h=>`<i style="height:${h}px"></i>`).join("")}</div>`:""}
+    ${n.id!=="voce"?`<div class="ultima" data-ultima="${n.id}">${
+        n.ultima?`<span class="verbo">${n.ultima.k}</span><span>${n.ultima.x}</span>`:""}</div>`:""}
+    ${pend?`<div class="caixa-pergunta">
+        <p><b>espera você há ${n.espera_ha}</b><br>${n.pergunta}</p>
+        ${n.opcoes.map((o,i)=>`<button class="bt ${i===0?"p":"aviso"}">${o}</button>`).join(" ")}
+      </div>`:""}
+    ${aberto===n.id?`<div class="entrada">
+        <input placeholder="escreva para ${n.nome}…" data-input="${n.id}">
+        <button class="bt p" data-envia="${n.id}">Enviar</button>
+      </div>`:""}
+    ${n.acoes?`<div class="rodape">${n.acoes.map((a,i)=>`<button class="bt ${i===0?"p":""}">${a}</button>`).join("")}</div>`:""}`;
+}
+
+function pintaOrg({recalcula=true}={}){
+  const {nos,arestas} = recalcula ? calculaLayout() : (aplicaFiltro(TIME), planos());
+  camada.innerHTML=nos.map(({ref:n,arquivo})=>{
+    const P=pos.get(n.id)||{x:0,y:0};
+    if(arquivo){
+      const quentes=[...n.agentes].filter(id=>pos.has(id));
+      const colide=quentes.length>1;
+      return `<div class="arq ${colide?"colidindo":""} ${Date.now()-n.ultimo<2500?"quente":""}"
+        style="left:${P.x}px;top:${P.y}px" data-id="${n.id}"
+        title="${n.rot}${colide?" — tocado por "+quentes.length+" agentes agora":""}"></div>`;
+    }
+    const pend = n.estado==="espera" && n.pergunta;
+    return `<div class="cartao ${pend?"pendente":""} ${selecionado===n.id?"sel":""} ${fixados.has(n.id)?"fixo":""}"
+      style="left:${P.x}px;top:${P.y}px" data-id="${n.id}">${corpoDoCard(n)}</div>`;
+  }).join("");
+
+  aplicaTransforme();
+  ligaEventosDosCards();
+  pintaFios(arestas);
+  pintaColisoes();
+  atualizaResumo(nos);
+
+  // Mede a altura real e repõe se mudou: card que cresce não pode invadir o de baixo.
+  requestAnimationFrame(()=>{
+    let mudou=false;
+    camada.querySelectorAll(".cartao").forEach(el=>{
+      const h=el.offsetHeight, id=el.dataset.id;
+      if(alturas.get(id)!==h){ alturas.set(id,h); mudou=true; }
+    });
+    if(mudou && algoritmo!=="forca"){ const r=calculaLayout();
+      camada.querySelectorAll(".cartao").forEach(el=>{
+        const P=pos.get(el.dataset.id); if(P){ el.style.left=P.x+"px"; el.style.top=P.y+"px"; } });
+      pintaFios(r.arestas);
+    }
+  });
+}
+
+function aplicaTransforme(){
+  camada.style.transform=`translate(${panX}px,${panY}px) scale(${zoom})`;
+  gfios.setAttribute("transform",`translate(${panX}, ${panY}) scale(${zoom})`);
+}
+
+function atualizaResumo(nos){
+  const c=(e)=>nos.filter(n=>n.ref.estado===e&&n.id!=="voce").length;
+  document.getElementById("org-resumo").textContent =
+    `${c("rodando")} trabalhando · ${c("espera")} esperam você · ${c("parado")} parados`;
+  const sel=acha(selecionado)||TIME;
+  document.getElementById("inspetor").innerHTML=`
+    <h3>${sel.nome}</h3><div class="papel">${sel.papel}</div>
+    <dl class="kv">
+      <dt>estado</dt><dd>${ROTULO[sel.estado]}</dd>
+      ${sel.progresso!=null?`<dt>progresso</dt><dd>${Math.round(sel.progresso)}%</dd>`:""}
+      <dt>subagentes</dt><dd>${(sel.filhos||[]).length}</dd>
+      <dt>posição</dt><dd>${fixados.has(sel.id)?"fixa (arrastada)":"pelo algoritmo"}</dd>
+    </dl>
+    ${sel.tarefa?`<div class="mini">Tarefa</div><div style="font-size:11px">${sel.tarefa}</div>`:""}
+    <div class="mini">Entre shells</div>
+    <div class="rodape" style="border:0;padding:0">
+      <button class="bt p">Abrir</button><button class="bt">Mover</button><button class="bt">Clonar</button>
+    </div>`;
+}
+
+function ligaEventosDosCards(){
+  camada.querySelectorAll(".cartao").forEach(el=>{
+    const id=el.dataset.id;
+
+    // Arrastar o card: posição vira manual, como no Neo4j.
+    el.addEventListener("mousedown",e=>{
+      if(e.target.closest("button,input,[contenteditable=true]")) return;
+      e.stopPropagation();
+      const P=pos.get(id); const x0=e.clientX, y0=e.clientY;
+      const px=P.x, py=P.y; let moveu=false;
+      arrastando=id;
+      const mv=ev=>{
+        const dx=(ev.clientX-x0)/zoom, dy=(ev.clientY-y0)/zoom;
+        if(Math.abs(dx)+Math.abs(dy)>3) moveu=true;
+        if(!moveu) return;
+        const atual=pos.get(id)||{};
+        const novo={x:px+dx,y:py+dy,vx:0,vy:0};
+        pos.set(id,novo);
+        el.style.left=novo.x+"px"; el.style.top=novo.y+"px";
+        if(algoritmo==="forca"){
+          // Em força o arrasto não fixa: os vizinhos se reacomodam atrás.
+          reaquece(0.45);
+        }else{
+          fixados.set(id,novo); el.classList.add("fixo");
+          pintaFios(planos().arestas); pintaColisoes();
+        }
+      };
+      const up=()=>{ removeEventListener("mousemove",mv); removeEventListener("mouseup",up);
+        arrastando=null;
+        if(moveu&&algoritmo==="forca"){ fixados.set(id,{...pos.get(id)}); el.classList.add("fixo"); reaquece(0.3); }
+        if(!moveu){ selecionado=id; aberto=(aberto===id||id==="voce")?null:id;
+          pintaOrg(); camada.querySelector(`[data-input="${id}"]`)?.focus(); }
+        else atualizaResumo(planos().nos);
+      };
+      addEventListener("mousemove",mv); addEventListener("mouseup",up);
+    });
+
+    // Duplo clique no card solta a posição fixa.
+    el.ondblclick=(e)=>{
+      if(e.target.closest("[data-nome],button,input")) return;
+      fixados.delete(id); pintaOrg();
+    };
+  });
+
+  camada.querySelectorAll("[data-nome]").forEach(el=>{
+    el.ondblclick=(e)=>{
+      e.stopPropagation();
+      if(el.dataset.nome==="voce") return;
+      el.contentEditable="true"; el.focus();
+      getSelection()?.selectAllChildren(el);
+    };
+    el.onblur=()=>{
+      if(el.contentEditable!=="true") return;
+      el.contentEditable="false";
+      const n=acha(el.dataset.nome); const novo=el.textContent.trim()||n.nome;
+      if(novo!==n.nome){ n.nome=novo; recibo("Renomeado",`${el.dataset.nome} → "${novo}"`); }
+      pintaOrg();
+    };
+    el.onkeydown=(ev)=>{ ev.stopPropagation();
+      if(ev.key==="Enter"){ev.preventDefault();el.blur();}
+      if(ev.key==="Escape"){el.textContent=acha(el.dataset.nome).nome;el.blur();} };
+  });
+
+  camada.querySelectorAll("[data-envia]").forEach(b=>{
+    b.onclick=(e)=>{
+      e.stopPropagation();
+      const id=b.dataset.envia, campo=camada.querySelector(`[data-input="${id}"]`);
+      const txt=campo.value.trim(); if(!txt) return;
+      acha(id).ultima={k:"recebeu",x:txt.slice(0,46)};
+      recibo("Enviado ao shell",`${shellDe(id)} ← ${txt}`);
+      aberto=null; pintaOrg();
+    };
+  });
+  camada.querySelectorAll("[data-input]").forEach(i=>{
+    i.onkeydown=(ev)=>{ ev.stopPropagation();
+      if(ev.key==="Enter") camada.querySelector(`[data-envia="${i.dataset.input}"]`).click();
+      if(ev.key==="Escape"){ aberto=null; pintaOrg(); } };
+    i.onmousedown=(ev)=>ev.stopPropagation();
+  });
+
+  camada.querySelectorAll(".rodape .bt, .caixa-pergunta .bt").forEach(b=>{
+    b.onclick=(e)=>{ e.stopPropagation();
+      recibo("Ação no shell",`${shellDe(b.closest(".cartao").dataset.id)} ← ${b.textContent}`); };
+  });
+}
+
+function enquadra(){
+  calculaLayout();
+  const ids=[...pos.keys()];
+  const minX=Math.min(...ids.map(i=>pos.get(i).x)), maxX=Math.max(...ids.map(i=>pos.get(i).x+LARG));
+  const minY=Math.min(...ids.map(i=>pos.get(i).y)), maxY=Math.max(...ids.map(i=>pos.get(i).y+alt(i)));
+  const r=mapa.getBoundingClientRect();
+  zoom=Math.min(1,(r.width-90)/(maxX-minX||1),(r.height-90)/(maxY-minY||1));
+  panX=(r.width-(maxX-minX)*zoom)/2-minX*zoom;
+  panY=(r.height-(maxY-minY)*zoom)/2-minY*zoom;
+  pintaOrg();
+}
+
+mapa.addEventListener("mousedown",e=>{
+  mapa.classList.add("puxando");
+  const x0=e.clientX-panX, y0=e.clientY-panY;
+  const mv=ev=>{ panX=ev.clientX-x0; panY=ev.clientY-y0; aplicaTransforme(); };
+  const up=()=>{ mapa.classList.remove("puxando");
+    removeEventListener("mousemove",mv); removeEventListener("mouseup",up); };
+  addEventListener("mousemove",mv); addEventListener("mouseup",up);
+});
+mapa.addEventListener("wheel",e=>{
+  e.preventDefault();
+  const f=e.deltaY<0?1.1:1/1.1, novo=Math.min(2,Math.max(.2,zoom*f));
+  const r=mapa.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+  panX=mx-(mx-panX)*(novo/zoom); panY=my-(my-panY)*(novo/zoom);
+  zoom=novo; aplicaTransforme();
+},{passive:false});
+
+document.getElementById("zmais").onclick=()=>{zoom=Math.min(2,zoom*1.2);aplicaTransforme();};
+document.getElementById("zmenos").onclick=()=>{zoom=Math.max(.2,zoom/1.2);aplicaTransforme();};
+document.getElementById("zfit").onclick=enquadra;
+document.querySelectorAll(".chip[data-f]").forEach(c=>c.onclick=()=>{
+  document.querySelectorAll(".chip[data-f]").forEach(x=>x.setAttribute("aria-pressed",x===c));
+  filtro=c.dataset.f; enquadra(); reaquece(0.8);
+});
+document.querySelectorAll(".chip[data-alg]").forEach(c=>c.onclick=()=>{
+  document.querySelectorAll(".chip[data-alg]").forEach(x=>x.setAttribute("aria-pressed",x===c));
+  algoritmo=c.dataset.alg; enquadra(); reaquece(1);
+});
+document.getElementById("soltar").onclick=()=>{ fixados.clear(); enquadra(); reaquece(0.9); };
+document.getElementById("salvar-layout").onclick=salvaArranjo;
+document.getElementById("chip-colisao").onclick=function(){
+  mostraColisao=!mostraColisao; this.setAttribute("aria-pressed",mostraColisao); pintaColisoes(); };
+
+
+
+// ================= 4/5/6. INBOX, CUSTOS, COLISÃO, QUICK SWITCHER =================
+
+/* ---- colisão: dois agentes vivos no mesmo arquivo, agora ----
+   Nem Obsidian nem Paperclip têm isso. O dado já existe: a aresta
+   agente→arquivo do grafo. Dois pais ativos no mesmo arquivo = retrabalho
+   e conflito de merge a caminho. */
+const TOQUES = [
+  {arq:"src-v2/rotas/membros.ts", por:[{ag:"ab32703",nome:"arquiteto-chefe",shell:"c492eb71",h:"há 40s"},
+                                       {ag:"ad383a6",nome:"qa-acesso-clientes",shell:"dc1bdf11",h:"há 2 min"}]},
+  {arq:"functions/src/share.ts",  por:[{ag:"a1c9766",nome:"dev-senior",shell:"c492eb71",h:"há 1 min"},
+                                       {ag:"af0562e",nome:"general-purpose",shell:"opin01",h:"há 20s"}]},
+];
+let mostraColisao=true;
+
+function pintaColisoes(){
+  camada.querySelectorAll(".colisao").forEach(e=>e.remove());
+  camada.querySelectorAll(".cartao").forEach(c=>c.classList.remove("colide"));
+  if(!mostraColisao) return;
+  TOQUES.forEach((t,i)=>{
+    const alvos=t.por.map(p=>pos.get(p.ag)).filter(Boolean);
+    if(alvos.length<2) return;
+    t.por.forEach(p=>camada.querySelector(`[data-id="${p.ag}"]`)?.classList.add("colide"));
+    const x=alvos.reduce((s,a)=>s+a.x,0)/alvos.length;
+    const y=Math.max(...alvos.map(a=>a.y+alt(a.id===undefined?"":"")))||0;
+    const d=document.createElement("div");
+    d.className="colisao";
+    d.style.left=(x+LARG/2-115)+"px";
+    d.style.top=(Math.max(...t.por.map(p=>(pos.get(p.ag)?.y||0)+alt(p.ag)))+14)+"px";
+    d.innerHTML=`<b>mesmo arquivo, dois agentes</b>
+      <span class="mono">${t.arq}</span>
+      <div style="margin-top:4px">${t.por.map(p=>`${p.nome} <span style="opacity:.6">${p.h}</span>`).join("<br>")}</div>
+      <button class="bt">Comparar</button> <button class="bt">Pausar um</button>`;
+    d.onmousedown=e=>e.stopPropagation();
+    d.querySelectorAll(".bt").forEach(b=>b.onclick=()=>recibo("Ação no shell",`${t.arq} ← ${b.textContent}`));
+    camada.appendChild(d);
+  });
+}
+
+/* ---- arranjo salvo: a arrumação que você fez na mão volta igual ---- */
+function salvaArranjo(){
+  try{ localStorage.setItem("ms.arranjo", JSON.stringify({alg:algoritmo,fix:[...fixados]})); }catch{}
+  recibo("Arranjo salvo", `${fixados.size} cards fixos · layout ${algoritmo}`);
+}
+function carregaArranjo(){
+  try{
+    const a=JSON.parse(localStorage.getItem("ms.arranjo")||"null");
+    if(!a) return;
+    algoritmo=a.alg||algoritmo;
+    (a.fix||[]).forEach(([id,xy])=>fixados.set(id,xy));
+    document.querySelectorAll(".chip[data-alg]").forEach(x=>
+      x.setAttribute("aria-pressed", x.dataset.alg===algoritmo));
+  }catch{}
+}
+
+/* ---- Inbox: tudo que espera por você, dos 6 espaços, numa fila só ---- */
+const ESPERANDO = [
+  {urg:true, espaco:"Peers", shell:"dc1bdf11", agente:"qa-acesso-clientes", ha:"4 min",
+   tit:"Aplico a correção em produção ou abro PR?",
+   corpo:"fix/rota-membros · 3 arquivos mudados · testes verdes",
+   opcoes:["Abrir PR","Aplicar","Responder…"]},
+  {urg:true, espaco:"Opin", shell:"e294a0e9", agente:"general-purpose", ha:"12 min",
+   tit:"Permitir Bash?", corpo:"az boards work-item update --id 32703 --state Done",
+   opcoes:["Permitir","Negar","Responder…"]},
+  {urg:false, espaco:"Insa App", shell:"12787cb7", agente:"Explore", ha:"1 h",
+   tit:"Terminou o turno", corpo:"Mapeamento do SoltarListaModal concluído — 14 componentes",
+   opcoes:["Abrir terminal","Arquivar"]},
+];
+const PARADOS = [
+  {espaco:"Peers", shell:"abae475c", ha:"2 h", tit:"Sem sinal", corpo:"beacon · main"},
+];
+
+function pintaInbox(){
+  const f=document.getElementById("fila");
+  f.innerHTML = `
+    <h2>Espera você · ${ESPERANDO.length}</h2>
+    ${ESPERANDO.map(i=>`
+      <div class="item ${i.urg?"urgente":""}">
+        <span class="marca" style="background:${i.urg?"var(--ambar)":"var(--verde)"}"></span>
+        <div>
+          <div class="tit">${i.tit}</div>
+          <div class="meta">${i.espaco} · shell ${i.shell} · ${i.agente} · ${i.ha}</div>
+          <div class="corpo">${i.corpo}</div>
+        </div>
+        <div class="bts">${i.opcoes.map((o,j)=>`<button class="bt ${j===0?"p":""}">${o}</button>`).join("")}</div>
+      </div>`).join("")}
+    <h2>Parados · ${PARADOS.length}</h2>
+    ${PARADOS.map(i=>`
+      <div class="item">
+        <span class="marca" style="background:#58616d"></span>
+        <div><div class="tit">${i.tit}</div>
+          <div class="meta">${i.espaco} · shell ${i.shell} · ${i.ha}</div>
+          <div class="corpo">${i.corpo}</div></div>
+        <div class="bts"><button class="bt p">Retomar</button><button class="bt">Arquivar</button></div>
+      </div>`).join("")}`;
+  f.querySelectorAll(".bt").forEach(b=>b.onclick=()=>{
+    const it=b.closest(".item");
+    recibo("Ação no shell", `${it.querySelector(".meta").textContent.split(" · ")[1]} ← ${b.textContent}`);
+  });
+  document.getElementById("selo-inbox").textContent=ESPERANDO.length;
+}
+
+/* ---- Custos: tokens já estão no transcript, isto é só soma ---- */
+const PRECO={entrada:5/1e6, saida:25/1e6, cache_leitura:0.5/1e6};
+const GASTO = [
+  {nome:"arquiteto-chefe", shell:"c492eb71", proj:"peers-deck", ent:48_000, sai:112_000, cache:2_410_000},
+  {nome:"dev-senior",      shell:"c492eb71", proj:"peers-deck", ent:21_000, sai:64_000,  cache:1_180_000},
+  {nome:"qa-acesso-clientes",shell:"dc1bdf11",proj:"peers-deck",ent:33_000, sai:51_000,  cache:1_902_000},
+  {nome:"Explore",         shell:"c492eb71", proj:"peers-deck", ent:9_000,  sai:18_000,  cache:402_000},
+  {nome:"general-purpose", shell:"opin01",   proj:"opin-jira",  ent:12_000, sai:29_000,  cache:640_000},
+];
+const reais=(g)=>g.ent*PRECO.entrada + g.sai*PRECO.saida + g.cache*PRECO.cache_leitura;
+const mil=(n)=>n>=1e6?(n/1e6).toFixed(2)+"M":(n/1e3).toFixed(0)+"k";
+
+function pintaCustos(){
+  const tot=GASTO.reduce((a,g)=>({ent:a.ent+g.ent,sai:a.sai+g.sai,cache:a.cache+g.cache}),{ent:0,sai:0,cache:0});
+  const custoTotal=GASTO.reduce((a,g)=>a+reais(g),0);
+  const maior=Math.max(...GASTO.map(reais));
+  const economia=tot.cache*(PRECO.entrada-PRECO.cache_leitura);
+  document.getElementById("painel-custos").innerHTML=`
+    <div class="cartoes">
+      <div class="kpi"><div class="n">US$ ${custoTotal.toFixed(2)}</div><div class="r">hoje · 5 agentes</div></div>
+      <div class="kpi"><div class="n">${mil(tot.ent+tot.sai+tot.cache)}</div><div class="r">tokens no total</div></div>
+      <div class="kpi"><div class="n">${mil(tot.cache)}</div><div class="r">lidos do cache</div></div>
+      <div class="kpi"><div class="n" style="color:var(--verde)">US$ ${economia.toFixed(2)}</div>
+        <div class="r">economizados pelo cache</div></div>
+    </div>
+    <table class="tb">
+      <thead><tr><th>Agente</th><th>Shell</th><th>Projeto</th>
+        <th class="num">Entrada</th><th class="num">Saída</th><th class="num">Cache</th>
+        <th class="num">Custo</th><th style="width:110px">Peso</th></tr></thead>
+      <tbody>${GASTO.sort((a,b)=>reais(b)-reais(a)).map(g=>`
+        <tr><td>${g.nome}</td><td class="mono" style="font-size:11px">${g.shell}</td><td>${g.proj}</td>
+          <td class="num">${mil(g.ent)}</td><td class="num">${mil(g.sai)}</td>
+          <td class="num" style="color:var(--verde)">${mil(g.cache)}</td>
+          <td class="num">US$ ${reais(g).toFixed(2)}</td>
+          <td><div class="barra"><i style="width:${reais(g)/maior*100}%"></i></div></td></tr>`).join("")}
+      </tbody>
+    </table>
+    <p class="nota" style="margin-top:14px;color:var(--fraco);font-size:11px">
+      Vem de <span class="mono">message.usage</span> no transcript: input_tokens, output_tokens,
+      cache_read_input_tokens e o modelo. Nenhuma estimativa.</p>`;
+}
+
+/* ---- Quick switcher: Cmd+O para qualquer coisa ---- */
+const ALVOS=[
+  ...ESPACOS.map(e=>({k:"espaço",n:e.n,d:`${e.shells} shells`})),
+  {k:"shell",n:"shell c492eb71",d:"peers-deck · 3 agentes"},
+  {k:"shell",n:"shell dc1bdf11",d:"espera você"},
+  {k:"shell",n:"shell abae475c",d:"parado há 2 h"},
+  {k:"agente",n:"arquiteto-chefe",d:"peers-deck · trabalhando"},
+  {k:"agente",n:"dev-senior",d:"peers-deck · trabalhando"},
+  {k:"agente",n:"qa-acesso-clientes",d:"espera você"},
+  {k:"projeto",n:"peers-deck",d:"5 shells"},
+  {k:"projeto",n:"opin-jira",d:"1 shell"},
+  {k:"projeto",n:"personal-insanos-app",d:"3 shells"},
+];
+let qsIdx=0, qsFiltrado=ALVOS;
+const qsf=document.getElementById("qsf"), qsi=document.getElementById("qsi"), qsl=document.getElementById("qsl");
+function pintaQS(){
+  const q=qsi.value.toLowerCase();
+  qsFiltrado=ALVOS.filter(a=>(a.n+" "+a.k+" "+a.d).toLowerCase().includes(q)).slice(0,9);
+  qsIdx=Math.min(qsIdx,Math.max(0,qsFiltrado.length-1));
+  qsl.innerHTML=qsFiltrado.map((a,i)=>`<li class="${i===qsIdx?"on":""}" data-i="${i}">
+    <span>${a.k==="espaço"?"◫":a.k==="shell"?"▦":a.k==="agente"?"◆":"📁"}</span>
+    <span>${a.n} <span style="opacity:.5">— ${a.d}</span></span><span class="k">${a.k}</span></li>`).join("")
+    || '<li style="opacity:.5">nada encontrado</li>';
+  qsl.querySelectorAll("li[data-i]").forEach(li=>li.onclick=()=>escolheQS(+li.dataset.i));
+}
+function escolheQS(i){
+  const a=qsFiltrado[i]; if(!a) return;
+  qsf.classList.remove("on");
+  recibo("Indo para", `${a.k}: ${a.n}`);
+}
+addEventListener("keydown",e=>{
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="o"){ e.preventDefault();
+    qsf.classList.add("on"); qsi.value=""; qsIdx=0; pintaQS(); qsi.focus(); return; }
+  if(!qsf.classList.contains("on")) return;
+  if(e.key==="Escape") qsf.classList.remove("on");
+  if(e.key==="ArrowDown"){e.preventDefault();qsIdx=Math.min(qsIdx+1,qsFiltrado.length-1);pintaQS();}
+  if(e.key==="ArrowUp"){e.preventDefault();qsIdx=Math.max(qsIdx-1,0);pintaQS();}
+  if(e.key==="Enter") escolheQS(qsIdx);
+});
+qsi.addEventListener("input",()=>{qsIdx=0;pintaQS();});
+qsf.addEventListener("mousedown",e=>{ if(e.target===qsf) qsf.classList.remove("on"); });
+
+document.querySelectorAll(".aba").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".aba").forEach(x=>x.setAttribute("aria-selected", x===b));
+  document.querySelectorAll(".tela").forEach(t=>t.classList.toggle("on", t.id===b.dataset.tela));
+  if(b.dataset.tela==="grafo") desenha();
+  if(b.dataset.tela==="org"){ enquadra(); ligaVivo(); }
+  if(b.dataset.tela==="inbox") pintaInbox();
+  if(b.dataset.tela==="custos") pintaCustos();
+});
+
+// Partida. Fica no fim de propósito: `const` não existe antes da linha dela,
+// e chamar isto lá em cima derrubava o script inteiro — era por isso que as
+// outras abas não abriam.
+carregaArranjo();
+pintaInbox();
+</script>
+</body>
+</html>

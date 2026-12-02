@@ -202,3 +202,53 @@ describe("AoVivo e o custo da descoberta", () => {
     expect(v.eventos().map((e) => e.x)).toContain("sessão nova");
   });
 });
+
+// O leitor já passa por toda linha. Contar tokens no mesmo passo é de graça;
+// uma segunda leitura dos mesmos GB não seria.
+describe("AoVivo e o custo", () => {
+  const comUso = (ts: string, ent: number, sai: number, cache = 0) => JSON.stringify({
+    type: "assistant", timestamp: ts, cwd: "/proj",
+    message: { model: "claude-opus-5-5",
+      usage: { input_tokens: ent, output_tokens: sai, cache_read_input_tokens: cache },
+      content: [{ type: "text", text: "ok" }] },
+  }) + "\n";
+
+  it("soma os tokens da sessão", () => {
+    writeFileSync(join(dir, "s1.jsonl"), pedido("faça", T1) + comUso(T2, 100, 200));
+    const v = vivo();
+    v.tick();
+    const c = v.custos();
+    expect(c.total.entrada).toBe(100);
+    expect(c.total.saida).toBe(200);
+    expect(c.total.custo).toBeGreaterThan(0);
+  });
+
+  it("separa o custo por agente", () => {
+    writeFileSync(join(dir, "s1.jsonl"), pedido("faça", T1));
+    writeFileSync(join(dir, "s1", "subagents", "agent-ag1.meta.json"),
+      JSON.stringify({ agentType: "dev-senior", description: "Arruma" }));
+    writeFileSync(join(dir, "s1", "subagents", "agent-ag1.jsonl"), comUso(T2, 50, 60, 9000));
+    const v = vivo();
+    v.tick();
+    const c = v.custos();
+    expect(c.porAgente["ag1"].entrada).toBe(50);
+    expect(c.porAgente["ag1"].cache_leitura).toBe(9000);
+    expect(c.porAgente["ag1"].economia_cache).toBeGreaterThan(0);
+  });
+
+  it("linha já lida não é contada duas vezes", () => {
+    const f = join(dir, "s1.jsonl");
+    writeFileSync(f, comUso(T1, 10, 10));
+    const v = vivo();
+    v.tick();
+    v.tick();
+    expect(v.custos().total.entrada).toBe(10);
+  });
+
+  it("sem uso nenhum o total é zero", () => {
+    writeFileSync(join(dir, "s1.jsonl"), pedido("x", T1));
+    const v = vivo();
+    v.tick();
+    expect(v.custos().total.custo).toBe(0);
+  });
+});
