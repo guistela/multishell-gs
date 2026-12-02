@@ -30,6 +30,8 @@ export interface Espaco extends Base {
 
 export interface Projeto extends Base {
   tipo: "projeto";
+  /** Raiz no disco. Vazio quando não deu para descobrir. */
+  caminho: string;
   espacos: Ref<"espaco">[];
   citadoPor: readonly Ref<TipoEntidade>[];
 }
@@ -100,6 +102,8 @@ export interface EntradaDeShell {
   id: string;
   espaco: string;
   projeto: string;
+  /** Raiz do projeto no disco. */
+  projeto_caminho?: string;
   titulo: string;
   agentes: EntradaDeAgente[];
   arquivos?: string[];
@@ -110,6 +114,9 @@ export interface EntradaDeShell {
 export interface DepsDoMapa {
   espacos: string[];
   shells: EntradaDeShell[];
+  /** Apelido escolhido por você, por id de agente. Ele troca o nome mostrado
+   *  e não encosta no transcript: o log é o que o agente fez de verdade. */
+  apelidos?: Record<string, string>;
 }
 
 const ref = <T extends TipoEntidade>(tipo: T, id: string): Ref<T> => ({ tipo, id });
@@ -163,9 +170,11 @@ export function montaMapa(deps: DepsDoMapa): Mapa {
     let projeto = projetos.get(s.projeto);
     if (!projeto) {
       projeto = { tipo: "projeto", id: idDe("projeto", s.projeto), nome: s.projeto,
-        nasceu: null, morreu: null, espacos: [], citadoPor: [] };
+        caminho: s.projeto_caminho ?? "", nasceu: null, morreu: null, espacos: [], citadoPor: [] };
       projetos.set(s.projeto, projeto);
     }
+    // Primeira sessão que souber o caminho resolve para todas.
+    if (!projeto.caminho && s.projeto_caminho) projeto.caminho = s.projeto_caminho;
     if (!projeto.espacos.some((r) => r.id === espaco.id)) projeto.espacos.push(ref("espaco", espaco.id));
     if (!espaco.projetos.some((r) => r.id === projeto!.id)) espaco.projetos.push(ref("projeto", projeto.id));
     liga(projeto.id, ref("espaco", espaco.id));
@@ -208,7 +217,8 @@ export function montaMapa(deps: DepsDoMapa): Mapa {
 
       if (!agentes.has(agId)) {
         agentes.set(agId, {
-          tipo: "agente", id: agId, nome: a.tarefa || a.tipo, papel: a.tipo, tarefa: a.tarefa,
+          tipo: "agente", id: agId, nome: deps.apelidos?.[agId] || a.tarefa || a.tipo,
+          papel: a.tipo, tarefa: a.tarefa,
           status: a.status, nasceu: a.nasceu ?? null, morreu: a.morreu ?? null,
           dono, arquivos: [], citadoPor: [],
         });

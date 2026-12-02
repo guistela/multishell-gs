@@ -12,6 +12,9 @@ interface Props {
   /** Só a vizinhança do escolhido, como o grafo local do Obsidian. */
   soLocal: boolean;
   onSelecionar: (id: string) => void;
+  /** Abre o projeto num espaço, num terminal novo na pasta dele. */
+  onAbrirEm: (projetoId: string, espacoId: string) => void;
+  espacosDoApp: Array<{ id: string; nome: string }>;
 }
 
 /** Vizinhança: o nó, o que ele cita e quem o cita. */
@@ -56,8 +59,24 @@ export default function GrafoEspacos(p: Props) {
       // O projeto pendura no primeiro espaço que o cita.
       const pai = pr.espacos.find((r) => entra(r.id))?.id ?? null;
       itens.push({
-        id: pr.id, pai, largura: 120, altura: 48, classe: "bolha projeto",
-        conteudo: <><b>{pr.nome}</b></>,
+        id: pr.id, pai, largura: 130, altura: pr.caminho ? 74 : 48, classe: "bolha projeto",
+        conteudo: (
+          <>
+            <b>{pr.nome}</b>
+            {pr.caminho && (
+              <select
+                className="abrir-em"
+                value=""
+                aria-label={t("grafo.abrirEm")}
+                onMouseDown={(ev) => ev.stopPropagation()}
+                onChange={(ev) => { if (ev.target.value) p.onAbrirEm(pr.id, ev.target.value); }}
+              >
+                <option value="">{t("grafo.abrirEm")}</option>
+                {p.espacosDoApp.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+              </select>
+            )}
+          </>
+        ),
       });
       for (const r of pr.espacos) {
         if (entra(r.id) && r.id !== pai) ligacoes.push({ de: r.id, para: pr.id, k: t("rel.compartilha") });
@@ -75,7 +94,7 @@ export default function GrafoEspacos(p: Props) {
     }
 
     return { itens, ligacoes };
-  }, [p.mapa, p.porId, p.vivos, p.soLocal, p.selecionado, t]);
+  }, [p, t]);
 
   if (itens.length === 0) return <p className="esp-vazio">{t("grafo.vazio")}</p>;
 

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Canvas, { type Algoritmo, type ItemDoCanvas, type Ligacao } from "./Canvas";
-import type { AgenteNo, EntidadeNo, MapaDeEspacos } from "../../types";
+import type { AgenteNo, EntidadeNo, MapaDeEspacos, ShellNo } from "../../types";
 
 interface Props {
   mapa: MapaDeEspacos | null;
@@ -16,6 +16,9 @@ interface Props {
   onEnviar: (sessao: string, texto: string) => void;
   onAcao: (id: string, acao: string) => void;
   onRenomear: (id: string, nome: string) => void;
+  /** Passa a tarefa do agente para outro shell. */
+  onPassarTarefa: (sessao: string, texto: string) => void;
+  shells: ShellNo[];
 }
 
 const LARGURA = 210;
@@ -181,7 +184,27 @@ export default function Organizacao(p: Props) {
               </div>
             </div>
             <div className="rodape">
-              <button type="button" onClick={() => p.onAcao(a.id, "trilha")}>{t("org.trilha")}</button>
+              <button type="button" onClick={() => p.onAcao(a.id, t("org.trilha"))}>{t("org.trilha")}</button>
+              {p.shells.length > 1 && (
+                <select
+                  className="passar"
+                  value=""
+                  aria-label={t("org.passar")}
+                  onMouseDown={(ev) => ev.stopPropagation()}
+                  onChange={(ev) => {
+                    if (!ev.target.value) return;
+                    p.onPassarTarefa(ev.target.value, a.tarefa || a.nome);
+                    ev.target.value = "";
+                  }}
+                >
+                  <option value="">{t("org.passar")}</option>
+                  {p.shells
+                    .filter((s) => s.id !== pai)
+                    .map((s) => (
+                      <option key={s.id} value={s.id.slice("shell:".length)}>{s.nome}</option>
+                    ))}
+                </select>
+              )}
             </div>
           </>
         ),

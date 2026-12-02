@@ -47,14 +47,16 @@
     "trilha": "View trail",
     "escreva": "write to this shell…",
     "renomear": "double click to rename",
-    "vazio": "No session at this instant. Move the timeline or change the space."
+    "vazio": "No session at this instant. Move the timeline or change the space.",
+    "passar": "Pass to…"
   },
   "grafo": {
     "shells": "{{n}} sessions",
     "agentes": "{{n}} agents",
     "local": "Local graph",
     "mencoes": "{{n}} unlinked mentions",
-    "vazio": "Nothing to show at this instant."
+    "vazio": "Nothing to show at this instant.",
+    "abrirEm": "Open in…"
   },
   "refs": {
     "escolha": "Pick a node in the graph or organization.",
@@ -105,6 +107,9 @@
     "enviado": "Sent to shell {{shell}}: {{texto}}",
     "respondido": "Answered: {{resposta}}",
     "acao": "Not implemented in main yet: {{acao}} on {{alvo}}",
-    "renomeado": "Rename does not persist yet: {{nome}}"
+    "renomeado": "Renamed to {{nome}}",
+    "passou": "Task passed to shell {{shell}}",
+    "abriu": "New terminal opened at {{projeto}}",
+    "semCaminho": "Could not find this project's folder on disk."
   }
 }

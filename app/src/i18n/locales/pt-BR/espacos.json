@@ -4,52 +4,112 @@
   "recarregar": "Recarregar",
   "fechar": "Fechar",
   "vivos": "{{n}} de {{total}} entidades neste instante",
-  "aba": { "org": "Organização", "grafo": "Grafo", "refs": "Referências", "inbox": "Inbox", "custos": "Custos" },
-  "filtro": { "espaco": "Espaço", "todos": "Todos" },
-  "layout": { "titulo": "layout", "arvore": "Árvore", "forca": "Força", "radial": "Radial" },
-  "no": { "espaco": "Espaço", "projeto": "Projeto", "shell": "Sessão", "agente": "Agente", "subsessao": "Subsessão", "arquivo": "Arquivo" },
-  "rel": { "tem": "tem", "roda": "roda", "delegou": "delegou", "workflow": "workflow", "compartilha": "compartilha" },
+  "aba": {
+    "org": "Organização",
+    "grafo": "Grafo",
+    "refs": "Referências",
+    "inbox": "Inbox",
+    "custos": "Custos"
+  },
+  "filtro": {
+    "espaco": "Espaço",
+    "todos": "Todos"
+  },
+  "layout": {
+    "titulo": "layout",
+    "arvore": "Árvore",
+    "forca": "Força",
+    "radial": "Radial"
+  },
+  "no": {
+    "espaco": "Espaço",
+    "projeto": "Projeto",
+    "shell": "Sessão",
+    "agente": "Agente",
+    "subsessao": "Subsessão",
+    "arquivo": "Arquivo"
+  },
+  "rel": {
+    "tem": "tem",
+    "roda": "roda",
+    "delegou": "delegou",
+    "workflow": "workflow",
+    "compartilha": "compartilha"
+  },
   "org": {
-    "voce": "Você", "dono": "dono", "shells": "{{n}} sessões", "agentes": "{{n}} agentes",
-    "falar": "Falar", "abrir": "Abrir", "enviar": "Enviar", "trilha": "Ver trilha",
-    "escreva": "escreva para este shell…", "renomear": "duplo clique para renomear",
-    "vazio": "Nenhuma sessão neste instante. Ande na linha do tempo ou troque o espaço."
+    "voce": "Você",
+    "dono": "dono",
+    "shells": "{{n}} sessões",
+    "agentes": "{{n}} agentes",
+    "falar": "Falar",
+    "abrir": "Abrir",
+    "enviar": "Enviar",
+    "trilha": "Ver trilha",
+    "escreva": "escreva para este shell…",
+    "renomear": "duplo clique para renomear",
+    "vazio": "Nenhuma sessão neste instante. Ande na linha do tempo ou troque o espaço.",
+    "passar": "Passar para…"
   },
   "grafo": {
-    "shells": "{{n}} sessões", "agentes": "{{n}} agentes", "local": "Grafo local",
+    "shells": "{{n}} sessões",
+    "agentes": "{{n}} agentes",
+    "local": "Grafo local",
     "mencoes": "{{n}} menções não ligadas",
-    "vazio": "Nada para mostrar neste instante."
+    "vazio": "Nada para mostrar neste instante.",
+    "abrirEm": "Abrir em…"
   },
   "refs": {
     "escolha": "Escolha um nó no grafo ou na organização.",
-    "agora": "agora", "semTempo": "sem marca de tempo",
+    "agora": "agora",
+    "semTempo": "sem marca de tempo",
     "derivado": "derivado, nunca escrito à mão",
     "contrato": "O tipo por trás desta página",
     "bloco": {
-      "projetos": "Projetos", "shells": "Sessões", "agentes": "Agentes",
-      "subsessoes": "Subsessões", "arquivos": "Arquivos", "espacos": "Espaços", "citadoPor": "Citado por"
+      "projetos": "Projetos",
+      "shells": "Sessões",
+      "agentes": "Agentes",
+      "subsessoes": "Subsessões",
+      "arquivos": "Arquivos",
+      "espacos": "Espaços",
+      "citadoPor": "Citado por"
     }
   },
   "inbox": {
     "vazia": "Nada espera por você.",
     "abrir": "Abrir",
-    "grupo": { "pergunta": "Espera você", "aviso": "Avisos", "parado": "Parados" }
+    "grupo": {
+      "pergunta": "Espera você",
+      "aviso": "Avisos",
+      "parado": "Parados"
+    }
   },
   "custos": {
     "vazio": "Nenhum token contado ainda nesta janela.",
-    "total": "custo no período", "tokens": "tokens no total", "cache": "lidos do cache",
-    "economia": "economizados pelo cache", "agente": "Agente",
-    "entrada": "Entrada", "saida": "Saída", "custo": "Custo", "peso": "Peso",
+    "total": "custo no período",
+    "tokens": "tokens no total",
+    "cache": "lidos do cache",
+    "economia": "economizados pelo cache",
+    "agente": "Agente",
+    "entrada": "Entrada",
+    "saida": "Saída",
+    "custo": "Custo",
+    "peso": "Peso",
     "fonte": "Vem de message.usage no transcript. Modelo fora da tabela de preço custa zero, nunca um palpite."
   },
   "tempo": {
-    "tocar": "Tocar", "aoVivo": "Ao vivo", "velocidade": "Velocidade",
-    "inicio": "Voltar ao início", "barra": "Linha do tempo"
+    "tocar": "Tocar",
+    "aoVivo": "Ao vivo",
+    "velocidade": "Velocidade",
+    "inicio": "Voltar ao início",
+    "barra": "Linha do tempo"
   },
   "recibo": {
     "enviado": "Enviado ao shell {{shell}}: {{texto}}",
     "respondido": "Respondido: {{resposta}}",
     "acao": "Ainda não implementado no main: {{acao}} em {{alvo}}",
-    "renomeado": "Renomear ainda não persiste: {{nome}}"
+    "renomeado": "Renomeado para {{nome}}",
+    "passou": "Tarefa passada ao shell {{shell}}",
+    "abriu": "Terminal novo aberto em {{projeto}}",
+    "semCaminho": "Não achei a pasta deste projeto no disco."
   }
 }

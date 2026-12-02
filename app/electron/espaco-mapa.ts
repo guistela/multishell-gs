@@ -43,6 +43,7 @@ export function montaDepsDoMapa(deps: DepsDaCostura): DepsDoMapa {
     if (!shell) {
       shell = {
         id: s.sessao, espaco: s.espaco, projeto: s.projeto,
+        projeto_caminho: s.projeto_caminho ?? "",
         titulo: `shell ${s.sessao.slice(0, 8)}`,
         agentes: [], arquivos: [...(arquivosDoShell.get(s.sessao) ?? [])],
         nasceu: null, morreu: null,

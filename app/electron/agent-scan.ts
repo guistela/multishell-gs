@@ -25,6 +25,9 @@ export interface SubagenteCompleto extends Subagente {
   ferramentas: UsoDeFerramenta[];
   /** Workflow de onde ele saiu, se saiu. É o que o põe sob a subsessão. */
   subsessao: string | null;
+  /** Raiz do projeto no disco. Sem ela não dá para abrir o projeto em outro
+   *  espaço: o nome curto não diz onde ele mora. */
+  projeto_caminho: string;
 }
 
 export interface Varredura {
@@ -41,6 +44,9 @@ interface Entrada {
   mtimeMs: number;
   size: number;
   subs?: Subagente[];
+  /** Raiz do projeto daquela sessão. Vai no cache junto com os subagentes,
+   *  senão a segunda varredura devolveria caminho vazio. */
+  projetoCaminho?: string;
   detalhe?: DetalheDoSubagente | null;
   /** `agent-<id>.meta.json`: quem é o agente, segundo quem o criou. */
   meta?: { agentType?: string; description?: string } | null;
@@ -151,6 +157,8 @@ export async function varre(raizes: RaizDeEspaco[], opts: OpcoesDeVarredura = {}
   const temGit = criaTemGit();
 
   const subs: Subagente[] = [];
+  /** Raiz do projeto de cada sessão, para a ação de abrir em outro espaço. */
+  const caminhoDoProjeto = new Map<string, string>();
   const detalhes = new Map<string, DetalheDoSubagente & {
     subsessao?: string | null; meta?: { agentType?: string; description?: string } | null;
     espaco?: string; projetoDir?: string;
@@ -195,6 +203,7 @@ export async function varre(raizes: RaizDeEspaco[], opts: OpcoesDeVarredura = {}
         }
 
         if (fresco && anterior!.subs) {
+          caminhoDoProjeto.set(a.sessao, anterior!.projetoCaminho ?? "");
           subs.push(...anterior!.subs);
           continue;
         }
@@ -214,12 +223,14 @@ export async function varre(raizes: RaizDeEspaco[], opts: OpcoesDeVarredura = {}
           if (l.includes('"tool_use"') || l.includes('"tool_result"')) linhas.push(l);
         });
         const raizProj = raizDoProjeto(cwd, temGit);
+        caminhoDoProjeto.set(a.sessao, raizProj);
         const achadosDoArquivo = extraiSubagentes(linhas.join("\n"), {
           espaco: raiz.espaco,
           sessao: a.sessao,
           projeto: raizProj ? basename(raizProj) : projetoDir,
         });
-        cache.set(a.arquivo, { mtimeMs: a.stat.mtimeMs, size: a.stat.size, subs: achadosDoArquivo });
+        cache.set(a.arquivo, { mtimeMs: a.stat.mtimeMs, size: a.stat.size,
+          subs: achadosDoArquivo, projetoCaminho: raizProj });
         subs.push(...achadosDoArquivo);
       }
     }
@@ -233,6 +244,7 @@ export async function varre(raizes: RaizDeEspaco[], opts: OpcoesDeVarredura = {}
       ultimo_sinal: d ? d.ultimo_sinal : null,
       ferramentas: d ? d.ferramentas : [],
       subsessao: (d as { subsessao?: string | null } | undefined)?.subsessao ?? null,
+      projeto_caminho: caminhoDoProjeto.get(s.sessao) ?? "",
     };
     // O pai do agente assíncrono nunca diz que ele acabou. Quem diz é o
     // relatório final no transcript dele. Sem isso tudo ficaria "rodando".
@@ -270,6 +282,7 @@ export async function varre(raizes: RaizDeEspaco[], opts: OpcoesDeVarredura = {}
       ultimo_sinal: d.ultimo_sinal,
       ferramentas: d.ferramentas,
       subsessao: d.subsessao ?? null,
+      projeto_caminho: temGitDoOrfao,
     });
   }
 

@@ -11,7 +11,7 @@ const r = (tipo: string, id: string) => ({ tipo, id }) as never;
 const MAPA: MapaDeEspacos = {
   espacos: [{ tipo: "espaco", id: "espaco:Peers", nome: "Peers", nasceu: T0, morreu: null,
     projetos: [r("projeto", "projeto:peers-deck")], shells: [r("shell", "shell:s1")], citadoPor: [] }],
-  projetos: [{ tipo: "projeto", id: "projeto:peers-deck", nome: "peers-deck", nasceu: T0, morreu: null,
+  projetos: [{ tipo: "projeto", id: "projeto:peers-deck", nome: "peers-deck", caminho: "/Users/gs/Projects/peers-deck", nasceu: T0, morreu: null,
     espacos: [r("espaco", "espaco:Peers")], citadoPor: [r("espaco", "espaco:Peers")] }],
   shells: [{ tipo: "shell", id: "shell:s1", nome: "shell s1", nasceu: T0, morreu: null,
     espaco: r("espaco", "espaco:Peers"), projeto: r("projeto", "projeto:peers-deck"),
@@ -182,5 +182,63 @@ describe("EspacosView", () => {
     render(<EspacosView open onClose={onClose} />);
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+// As tres acoes que faltavam no main. Antes a tela avisava que nao existiam.
+describe("EspacosView — ações nos shells", () => {
+  it("renomear o agente chama o main e recarrega", async () => {
+    monta();
+    const nome = await screen.findByText("Mapear rotas");
+    fireEvent.doubleClick(nome);
+    nome.textContent = "Caçador de bug";
+    fireEvent.blur(nome);
+    await waitFor(() =>
+      expect(invokeMock).toHaveBeenCalledWith("agente_renomear",
+        { id: "agente:ag1", nome: "Caçador de bug" }));
+  });
+
+  it("passar a tarefa manda o texto para o shell escolhido", async () => {
+    const comDois: MapaDeEspacos = {
+      ...MAPA,
+      shells: [...MAPA.shells, { ...MAPA.shells[0], id: "shell:s2", nome: "shell s2",
+        agentes: [], subsessoes: [] }],
+      espacos: [{ ...MAPA.espacos[0], shells: [r("shell", "shell:s1"), r("shell", "shell:s2")] }],
+    };
+    monta({ mapa: comDois });
+    const nome = await screen.findByText("Mapear rotas");
+    // Cada agente tem o seu seletor: o certo é o do card deste agente.
+    const card = nome.closest(".esp-no") as HTMLElement;
+    fireEvent.change(within(card).getByRole("combobox", { name: /passar para/i }),
+      { target: { value: "s2" } });
+    await waitFor(() =>
+      expect(invokeMock).toHaveBeenCalledWith("shell_passar_tarefa",
+        { sessionId: "s2", texto: "Mapear rotas" }));
+  });
+
+  it("falar com o shell escreve no terminal dele", async () => {
+    monta();
+    await screen.findByText("shell s1");
+    fireEvent.click(screen.getByRole("button", { name: "Falar" }));
+    const campo = await screen.findByPlaceholderText(/escreva para este shell/i);
+    fireEvent.change(campo, { target: { value: "roda os testes" } });
+    fireEvent.keyDown(campo, { key: "Enter" });
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith("pty_write",
+      expect.objectContaining({ sessionId: "s1" })));
+  });
+
+  it("abrir o projeto em outro espaço cria terminal na pasta dele", async () => {
+    const addSession = vi.fn();
+    const store = await import("../../../store");
+    vi.spyOn(store.useAppStore, "getState").mockReturnValue({
+      spaces: [{ id: "e1", name: "Opin" }], addSession,
+    } as never);
+    monta();
+    await screen.findByText("shell s1");
+    fireEvent.click(screen.getByRole("tab", { name: /grafo/i }));
+    const abrir = await screen.findByRole("combobox", { name: /abrir em/i });
+    fireEvent.change(abrir, { target: { value: "e1" } });
+    await waitFor(() => expect(addSession).toHaveBeenCalledWith(
+      { space_id: "e1", cwd: "/Users/gs/Projects/peers-deck", title: "peers-deck" }));
   });
 });

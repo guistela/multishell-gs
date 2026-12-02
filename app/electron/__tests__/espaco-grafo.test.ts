@@ -168,3 +168,34 @@ describe("hierarquia", () => {
     expect(filhosDe(m, "agente:ag1")).toEqual([]);
   });
 });
+
+// Para abrir um projeto em outro espaço o mapa precisa saber onde ele mora.
+describe("caminho do projeto e apelido do agente", () => {
+  it("o projeto carrega a raiz no disco", () => {
+    const m = montaMapa({
+      espacos: ["Peers"],
+      shells: [shell({ projeto_caminho: "/Users/gs/Projects/peers-deck" })],
+    });
+    expect(m.projetos[0].caminho).toBe("/Users/gs/Projects/peers-deck");
+  });
+
+  it("sem caminho o projeto ainda existe, só não dá para abrir", () => {
+    expect(montaMapa({ espacos: ["Peers"], shells: [shell()] }).projetos[0].caminho).toBe("");
+  });
+
+  // O apelido não reescreve o transcript: o log do agente é o que ele fez, e
+  // mexer nisso seria falsificar história.
+  it("apelido troca o nome mostrado, sem tocar na tarefa", () => {
+    const m = montaMapa({
+      espacos: ["Peers"], shells: [shell()],
+      apelidos: { "agente:ag1": "Caçador de bug" },
+    });
+    const a = m.agentes[0];
+    expect(a.nome).toBe("Caçador de bug");
+    expect(a.tarefa).toBe("Arruma o modal");
+  });
+
+  it("sem apelido vale a tarefa", () => {
+    expect(montaMapa({ espacos: ["Peers"], shells: [shell()] }).agentes[0].nome).toBe("Arruma o modal");
+  });
+});

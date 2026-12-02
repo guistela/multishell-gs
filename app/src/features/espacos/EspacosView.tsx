@@ -9,7 +9,8 @@ import InboxFila from "./InboxFila";
 import Custos from "./Custos";
 import LinhaDoTempo from "./LinhaDoTempo";
 import type { Algoritmo } from "./Canvas";
-import type { ItemDaFila } from "../../types";
+import { useAppStore } from "../../store";
+import type { ItemDaFila, ProjetoNo } from "../../types";
 import "./espacos.css";
 
 export type AbaDeEspacos = "grafo" | "refs" | "org" | "inbox" | "custos";
@@ -101,14 +102,46 @@ export default function EspacosView({ open, onClose }: Props) {
     }
   };
 
-  // Mover projeto e passar tarefa ainda não existem no main. Em vez de fingir
-  // que funcionaram, a tela diz que falta — mentir seria pior.
+  /** Passa a tarefa para outro shell: o texto entra no terminal de lá. */
+  const passarTarefa = async (sessao: string, texto: string) => {
+    try {
+      await invoke<void>("shell_passar_tarefa", { sessionId: sessao, texto });
+      avisa(t("recibo.passou", { shell: sessao.slice(0, 8) }));
+    } catch (e) {
+      avisa((e as Error).message);
+    }
+  };
+
+  /** Abrir o projeto em outro espaço é abrir um terminal novo lá, na pasta
+   *  dele. Os arquivos não se movem: espaço isola ambiente, não disco. */
+  const abrirProjetoEm = (projetoId: string, espacoId: string) => {
+    const pr = porId.get(projetoId) as ProjetoNo | undefined;
+    if (!pr || pr.tipo !== "projeto" || !pr.caminho) { avisa(t("recibo.semCaminho")); return; }
+    try {
+      useAppStore.getState().addSession({ space_id: espacoId, cwd: pr.caminho, title: pr.nome });
+      avisa(t("recibo.abriu", { projeto: pr.nome }));
+    } catch (e) {
+      avisa((e as Error).message);
+    }
+  };
+
+  const renomear = async (id: string, nome: string) => {
+    try {
+      await invoke<void>("agente_renomear", { id, nome });
+      avisa(t("recibo.renomeado", { nome }));
+      dados.recarrega();
+    } catch (e) {
+      avisa((e as Error).message);
+    }
+  };
+
   const acao = (id: string, nome: string) => avisa(t("recibo.acao", { acao: nome, alvo: id }));
-  const renomear = (id: string, nome: string) => avisa(t("recibo.renomeado", { nome, id }));
 
   if (!open) return null;
 
   const espacos = dados.mapa?.espacos.map((e) => e.nome) ?? [];
+  // Abrir projeto precisa do id do espaço no app, não do nome do mapa.
+  const espacosDoApp = useAppStore.getState().spaces.map((s) => ({ id: s.id, nome: s.name }));
 
   return (
     <div className="esp-fundo" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -164,11 +197,13 @@ export default function EspacosView({ open, onClose }: Props) {
           {aba === "org" && (
             <Organizacao mapa={dados.mapa} porId={porId} vivos={vivos} algoritmo={algoritmo}
               espaco={espaco} selecionado={selecionado} onSelecionar={setSelecionado}
-              onEnviar={enviar} onAcao={acao} onRenomear={renomear} />
+              onEnviar={enviar} onAcao={acao} onRenomear={renomear}
+              onPassarTarefa={passarTarefa} shells={dados.mapa?.shells ?? []} />
           )}
           {aba === "grafo" && (
             <GrafoEspacos mapa={dados.mapa} porId={porId} vivos={vivos} algoritmo={algoritmo}
-              selecionado={selecionado} soLocal={soLocal} onSelecionar={setSelecionado} />
+              selecionado={selecionado} soLocal={soLocal} onSelecionar={setSelecionado}
+              onAbrirEm={abrirProjetoEm} espacosDoApp={espacosDoApp} />
           )}
           {aba === "refs" && (
             <Referencias entidade={selecionado ? porId.get(selecionado) ?? null : null}

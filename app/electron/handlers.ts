@@ -50,6 +50,9 @@ export const SETTINGS_STORE = "settings";
 /** Cache da varredura dos transcripts. Sem ele a primeira leitura volta a
  *  custar meio minuto a cada abertura do painel. */
 export const AGENT_CACHE_STORE = "agent-activity-cache";
+/** Apelidos de agente, escolhidos por você. O transcript fica intacto: ele é o
+ *  registro do que o agente fez, e reescrever isso seria falsificar história. */
+export const AGENT_NAMES_STORE = "agent-names";
 /** Notificações dos agentes. Sobrevive ao fechar o app: o que perdi continua lá. */
 export const NOTIFICATIONS_STORE = "notifications";
 
@@ -613,11 +616,14 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       if (varredura.lidos > 0) store.set(AGENT_CACHE_STORE, Object.fromEntries(cache));
 
       const eventos = aoVivo ? aoVivo.eventos() : [];
-      const mapa = montaMapa(montaDepsDoMapa({
-        espacos: espacos.map((e) => e.name),
-        subagentes: varredura.subagentes,
-        eventos,
-      }));
+      const mapa = montaMapa({
+        ...montaDepsDoMapa({
+          espacos: espacos.map((e) => e.name),
+          subagentes: varredura.subagentes,
+          eventos,
+        }),
+        apelidos: store.get<Record<string, string>>(AGENT_NAMES_STORE) ?? {},
+      });
       // `porId` é um Map e não atravessa o IPC: vai como lista.
       const { porId, ...resto } = mapa;
       return {
@@ -626,6 +632,27 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         mencoes: mencoesNaoLigadas(mapa),
         total: porId.size,
       };
+    },
+
+    /** Apelido do agente. Nome vazio apaga o apelido e devolve a tarefa. */
+    agente_renomear: ({ id, nome }) => {
+      const chave = str(id, "id");
+      const atuais = store.get<Record<string, string>>(AGENT_NAMES_STORE) ?? {};
+      const limpo = typeof nome === "string" ? nome.trim().slice(0, 120) : "";
+      if (limpo) atuais[chave] = limpo;
+      else delete atuais[chave];
+      store.set(AGENT_NAMES_STORE, atuais);
+      return { id: chave, nome: limpo || null };
+    },
+
+    /** Passa a tarefa para outro shell: o texto entra no terminal dele.
+     *  Quem decide o que fazer com ele continua sendo o agente de lá. */
+    shell_passar_tarefa: ({ sessionId, texto }) => {
+      const destino = str(sessionId, "session_id");
+      const corpo = String(texto ?? "").trim();
+      if (!corpo) throw new Error("texto vazio");
+      pty.write(destino, `${corpo}\n`);
+      return { entregue: destino };
     },
 
     /** A fila única: pergunta travando agente, aviso novo e shell calado. */

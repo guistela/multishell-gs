@@ -254,3 +254,23 @@ describe("varre e o agente órfão de workflow", () => {
     expect(r.subagentes.filter((s) => s.agente_id === "ag1")).toHaveLength(1);
   });
 });
+
+// Sem o caminho real nao da para abrir o projeto em outro espaco: `basename`
+// sozinho nao diz onde ele mora.
+describe("varre e o caminho do projeto", () => {
+  it("guarda a raiz do git, não só o nome", async () => {
+    const { projects, dir } = montaEspaco("work", "-Users-gs-Projects-peers-deck", "s1");
+    mkdirSync(join(raiz, "repo", "peers-deck", ".git"), { recursive: true });
+    const cwd = join(raiz, "repo", "peers-deck", "functions");
+    writeFileSync(join(dir, "s1.jsonl"), uso("t1", "Explore", "x", "2026-11-11T16:00:00.000Z", cwd));
+    const r = await varre([{ espaco: "work", projectsDir: projects }]);
+    expect(r.subagentes[0].projeto_caminho).toBe(join(raiz, "repo", "peers-deck"));
+  });
+
+  it("sem git em lugar nenhum o caminho fica vazio, não inventado", async () => {
+    const { projects, dir } = montaEspaco("work", "-p", "s1");
+    writeFileSync(join(dir, "s1.jsonl"), uso("t1", "Explore", "x", "2026-11-11T16:00:00.000Z", ""));
+    const r = await varre([{ espaco: "work", projectsDir: projects }]);
+    expect(r.subagentes[0].projeto_caminho).toBe("");
+  });
+});

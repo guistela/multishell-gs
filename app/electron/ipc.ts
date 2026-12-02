@@ -45,6 +45,8 @@ export const COMMANDS = [
   "espaco_mapa",
   "inbox_fila",
   "agent_custos",
+  "agente_renomear",
+  "shell_passar_tarefa",
   "update_check",
   "update_ignore",
   "update_open",

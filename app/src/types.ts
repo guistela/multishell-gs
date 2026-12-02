@@ -195,7 +195,7 @@ interface BaseEntidade {
   citadoPor: RefEntidade[];
 }
 export interface EspacoNo extends BaseEntidade { tipo: "espaco"; projetos: RefEntidade[]; shells: RefEntidade[] }
-export interface ProjetoNo extends BaseEntidade { tipo: "projeto"; espacos: RefEntidade[] }
+export interface ProjetoNo extends BaseEntidade { tipo: "projeto"; espacos: RefEntidade[]; caminho: string }
 export interface ShellNo extends BaseEntidade {
   tipo: "shell"; espaco: RefEntidade; projeto: RefEntidade;
   agentes: RefEntidade[]; subsessoes: RefEntidade[];

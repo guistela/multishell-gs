@@ -8,7 +8,8 @@ const sub = (over: Partial<SubagenteCompleto> = {}): SubagenteCompleto => ({
   id: "t1", agente_id: "ag1", espaco: "Peers", projeto: "peers-deck", sessao: "s1",
   tipo: "Explore", tarefa: "Mapear rotas", branch: "main",
   inicio: "2026-12-01T10:00:00.000Z", fim: null, status: "rodando", duracao_ms: null,
-  chamadas: 5, ultimo_sinal: "2026-12-01T10:05:00.000Z", ferramentas: [], subsessao: null, ...over,
+  chamadas: 5, ultimo_sinal: "2026-12-01T10:05:00.000Z", ferramentas: [], subsessao: null,
+  projeto_caminho: "/Users/gs/Projects/peers-deck", ...over,
 });
 
 const ev = (over: Partial<Evento> = {}): Evento => ({
