@@ -1,0 +1,50 @@
+{
+  "title": "Agentes trabalhando",
+  "refresh": "Atualizar",
+  "close": "Fechar",
+  "loading": "lendo os transcripts…",
+  "empty": "Nenhum subagente no recorte escolhido.",
+  "running": "{{n}} rodando",
+  "noSignal": "sem sinal há {{tempo}}",
+  "filters": {
+    "all": "Todos",
+    "space": "Espaço",
+    "project": "Projeto",
+    "status": "Estado"
+  },
+  "status": {
+    "rodando": "rodando",
+    "concluido": "concluído",
+    "falhou": "falhou"
+  },
+  "col": {
+    "status": "Estado",
+    "project": "Projeto",
+    "type": "Agente",
+    "task": "Tarefa",
+    "calls": "Chamadas",
+    "time": "Duração"
+  },
+  "live": {
+    "sources": "{{n}} transcripts no ar",
+    "agents": "{{vivos}}/{{total}} ativos",
+    "graph": "Grafo do time de agentes",
+    "actions": "ações",
+    "waiting": "Esperando atividade…"
+  },
+  "acao": {
+    "pediu": "pediu",
+    "delegou": "delegou",
+    "editou": "editou",
+    "leu": "leu",
+    "buscou": "buscou",
+    "rodou": "rodou",
+    "commitou": "commitou",
+    "usou": "usou",
+    "entregou": "entregou"
+  },
+  "tabs": {
+    "list": "Lista",
+    "graph": "Ao vivo"
+  }
+}

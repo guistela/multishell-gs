@@ -963,3 +963,32 @@ describe("notificações dos agentes", () => {
     });
   });
 });
+
+describe("ações da UI de espaços", () => {
+  it("renomear guarda o apelido e devolve o nome limpo", async () => {
+    const r = await call("agente_renomear", { id: "agente:ag1", nome: "  Caçador de bug  " });
+    expect(r).toEqual({ id: "agente:ag1", nome: "Caçador de bug" });
+    expect(new Store(dir).get("agent-names")).toEqual({ "agente:ag1": "Caçador de bug" });
+  });
+
+  it("nome vazio apaga o apelido", async () => {
+    await call("agente_renomear", { id: "agente:ag1", nome: "x" });
+    const r = await call("agente_renomear", { id: "agente:ag1", nome: "   " });
+    expect(r).toEqual({ id: "agente:ag1", nome: null });
+    expect(new Store(dir).get("agent-names")).toEqual({});
+  });
+
+  it("passar tarefa escreve no terminal do destino", async () => {
+    const pty = { spawn: vi.fn(), write: vi.fn(), resize: vi.fn(), kill: vi.fn(), cwd: vi.fn(async () => "/x") };
+    h = createHandlers({ store: new Store(dir), pty: pty as never, userDataDir: dir, openPath });
+    await call("shell_passar_tarefa", { sessionId: "s2", texto: "revisa o teste" });
+    expect(pty.write).toHaveBeenCalledWith("s2", "revisa o teste\n");
+  });
+
+  it("texto vazio não vira escrita no terminal", async () => {
+    const pty = { spawn: vi.fn(), write: vi.fn(), resize: vi.fn(), kill: vi.fn(), cwd: vi.fn(async () => "/x") };
+    h = createHandlers({ store: new Store(dir), pty: pty as never, userDataDir: dir, openPath });
+    expect(() => call("shell_passar_tarefa", { sessionId: "s2", texto: "  " })).toThrow(/vazio/);
+    expect(pty.write).not.toHaveBeenCalled();
+  });
+});

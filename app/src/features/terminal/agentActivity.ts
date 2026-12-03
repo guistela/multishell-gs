@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { intervaloVisivel } from "./relogio";
 
 /**
  * Estado do agente deduzido do fluxo do PTY. Enquanto o harness trabalha ele
@@ -71,17 +72,61 @@ export function resetActivity(): void {
 
 const TICK_MS = 500;
 
-/** Reavalia os estados em intervalo fixo: o output em si não passa pelo React. */
-export function useAgentStates(sessions: Array<{ id: string; harness_running: boolean }>): Record<string, AgentState> {
-  const [, tick] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => tick((n) => n + 1), TICK_MS);
-    return () => clearInterval(timer);
-  }, []);
-
-  const now = Date.now();
+function calcula(sessions: Array<{ id: string; harness_running: boolean }>, now: number): Record<string, AgentState> {
   const states: Record<string, AgentState> = {};
   for (const s of sessions) states[s.id] = agentState(s.id, s.harness_running, now);
   return states;
+}
+
+const igual = (a: Record<string, AgentState>, b: Record<string, AgentState>): boolean => {
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => a[k] === b[k]);
+};
+
+/**
+ * Reavalia os estados em intervalo fixo: o output em si não passa pelo React.
+ * Só avisa o React quando algum estado muda de verdade. Com 28 sessões
+ * montadas, redesenhar duas vezes por segundo à toa engasga a digitação.
+ */
+export function useAgentStates(sessions: Array<{ id: string; harness_running: boolean }>): Record<string, AgentState> {
+  const [estados, setEstados] = useState<Record<string, AgentState>>(() => calcula(sessions, Date.now()));
+  const atual = useRef(estados);
+  atual.current = estados;
+
+  const chave = sessions.map((s) => `${s.id}:${s.harness_running ? 1 : 0}`).join(",");
+
+  useEffect(() => {
+    const confere = () => {
+      const novo = calcula(sessions, Date.now());
+      if (!igual(atual.current, novo)) setEstados(novo);
+    };
+    return intervaloVisivel(confere, TICK_MS);
+    // `chave` resume as sessões: o array muda de identidade a cada render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave]);
+
+  return estados;
+}
+
+/**
+ * Estado de uma sessão só, para a linha da sidebar. Mesma ideia do plural:
+ * o relógio corre, mas o React só é avisado quando o estado muda. Harness
+ * desligado nem liga o relógio.
+ */
+export function useAgentState(sessionId: string, harnessRunning: boolean): AgentState {
+  const [estado, setEstado] = useState<AgentState>(() => agentState(sessionId, harnessRunning));
+  const atual = useRef(estado);
+  atual.current = estado;
+
+  useEffect(() => {
+    const confere = () => {
+      const novo = agentState(sessionId, harnessRunning);
+      if (atual.current !== novo) setEstado(novo);
+    };
+    if (!harnessRunning) { confere(); return; }
+    return intervaloVisivel(confere, TICK_MS);
+  }, [sessionId, harnessRunning]);
+
+  return estado;
 }

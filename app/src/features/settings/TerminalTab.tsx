@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppStore } from "../../store";
 import { setLanguage, SUPPORTED_LANGUAGES, type Language } from "../../i18n";
-import type { TerminalSettings } from "../../types";
+import type { DisplayOption, TerminalSettings } from "../../types";
 import { pty, type ShellOptions } from "../terminal/pty";
 
 /** Mesmo token que o main entende em `electron/shell.ts`. */
@@ -29,10 +29,12 @@ export default function TerminalTab() {
   const [busy, setBusy] = useState(false);
   const [shellMode, setShellMode] = useState<ShellMode>(modeOf(settings.shell));
   const [shellOptions, setShellOptions] = useState<ShellOptions | null>(null);
+  const [displays, setDisplays] = useState<DisplayOption[]>([]);
 
   useEffect(() => {
     let alive = true;
     pty.shellOptions().then((o) => { if (alive && o) setShellOptions(o); }).catch(() => {});
+    pty.displayOptions().then((d) => { if (alive && d) setDisplays(d); }).catch(() => {});
     return () => { alive = false; };
   }, []);
 
@@ -118,6 +120,36 @@ export default function TerminalTab() {
           <option value="monokai">Monokai</option>
           <option value="solarized_dark">Solarized Dark</option>
           <option value="light">Light</option>
+        </select>
+      </label>
+      {/* Som do aviso novo. Ausente nas configurações vale como ligado, por isso
+          a comparação é com `false` e não com `true`. */}
+      <label className="settings-check">
+        <input
+          type="checkbox"
+          checked={draft.notification_sounds !== false}
+          onChange={(e) => patch({ notification_sounds: e.target.checked })}
+        />
+        {t("terminal.notificationSounds")}
+      </label>
+      <span className="settings-hint">{t("terminal.notificationSoundsHint")}</span>
+      {/* Monitor da janela de perguntas. Vazio = principal, que é o que vale
+          quando o monitor escolhido some. */}
+      <label>
+        {t("terminal.notificationDisplay")}
+        <select
+          value={draft.notification_display == null ? "" : String(draft.notification_display)}
+          onChange={(e) => patch({ notification_display: e.target.value === "" ? null : Number(e.target.value) })}
+        >
+          <option value="">{t("terminal.notificationDisplayPrimary")}</option>
+          {displays.map((d, i) => (
+            <option key={d.id} value={String(d.id)}>
+              {t("terminal.notificationDisplayItem", {
+                n: i + 1, width: d.width, height: d.height,
+                primary: d.primary ? t("terminal.notificationDisplayIsPrimary") : "",
+              })}
+            </option>
+          ))}
         </select>
       </label>
       <label>

@@ -247,3 +247,38 @@ describe("hook PreToolUse", () => {
     expect(r.stdout.trim()).toBe("");
   });
 });
+
+// Quem abre o Claude Code em bypass já disse que não quer ser perguntado.
+// O hook não pode ressuscitar a pergunta que o modo desligou.
+describe("hook PreToolUse e o modo de permissão", () => {
+  const payload = (modo?: string) => JSON.stringify({
+    tool_name: "Bash",
+    tool_input: { command: "ls -la /tmp" },
+    ...(modo ? { permission_mode: modo } : {}),
+  });
+
+  it("bypassPermissions não cria pergunta nenhuma e sai calado", async () => {
+    const antes = center.list().length;
+    const { stdout } = await cli(["hook", "PreToolUse"], {}, payload("bypassPermissions"));
+    expect(stdout.trim()).toBe("");
+    expect(center.list().length).toBe(antes);
+  });
+
+  it("sem permission_mode continua perguntando", async () => {
+    const correndo = cli(["hook", "PreToolUse"], {}, payload());
+    const id = await esperaPergunta();
+    center.answer(id, "Permitir");
+    srv.deliverAnswers();
+    const { stdout } = await correndo;
+    expect(JSON.parse(stdout).hookSpecificOutput.permissionDecision).toBe("allow");
+  });
+
+  it("modo default continua perguntando", async () => {
+    const correndo = cli(["hook", "PreToolUse"], {}, payload("default"));
+    const id = await esperaPergunta();
+    center.answer(id, "Negar");
+    srv.deliverAnswers();
+    const { stdout } = await correndo;
+    expect(JSON.parse(stdout).hookSpecificOutput.permissionDecision).toBe("deny");
+  });
+});

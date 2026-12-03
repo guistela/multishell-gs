@@ -12,6 +12,7 @@ import { cleanSelection } from "./selection";
 import { SelectionBar } from "./SelectionBar";
 import { pasteFromClipboard } from "../sessions/pasteFromClipboard";
 import { dropFiles } from "./dropFiles";
+import { ligaWebgl } from "./webgl";
 
 import type { Session } from "../../types";
 import { pty } from "./pty";
@@ -111,6 +112,7 @@ export function Terminal({ session, onOpenSettings }: Props) {
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(host);
+    const soltaWebgl = ligaWebgl(term);
     fit.fit();
 
     let disposed = false;
@@ -182,6 +184,7 @@ export function Terminal({ session, onOpenSettings }: Props) {
       dataSub.dispose();
       unlisteners.forEach((u) => u());
       osc7.dispose();
+      soltaWebgl();
 
       term.dispose();
       termRef.current = null;

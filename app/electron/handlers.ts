@@ -1,6 +1,6 @@
 // Handlers dos commands do contrato. `createHandlers` é puro (testável sem electron);
 // `registerHandlers` liga cada um em `ipcMain.handle`.
-import { app, ipcMain, net, shell, dialog, clipboard, BrowserWindow, type WebContents } from "electron";
+import { app, ipcMain, net, screen, shell, dialog, clipboard, BrowserWindow, type WebContents } from "electron";
 import { dirname, isAbsolute, join } from "node:path";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { COMMANDS, EVENTS, type Command, type StoreChangedEvent, type WindowRole } from "./ipc";
@@ -11,6 +11,13 @@ import { buildExport, mergeImport, parseExport, type TransferData } from "./sett
 import { PtyManager, defaultShell, type PtySender, type SpawnRequest } from "./pty";
 import { commandLine, normalizeProvider, presets, resumeLine, type Provider } from "./provider";
 import { dedupePathList, defaultSpaces, makeDirectoryName, realHome, secretEnvKeys, spaceRoot, spawnPlanFor, type Space } from "./space";
+import { varre, type CacheDeVarredura } from "./agent-scan";
+import { AoVivo } from "./agent-live";
+import { montaDepsDoMapa } from "./espaco-mapa";
+import { janelaDoTempo, mencoesNaoLigadas, montaMapa } from "./espaco-grafo";
+import { montaFila, type EntradaDeSessao } from "./inbox";
+import { criaLeitorDeProcessos } from "./process-cache";
+import { resumo } from "./agent-activity";
 import { secretDelete, secretGetValue, secretSet } from "./secrets";
 import { migrateFromSwift } from "./migration";
 import type { WindowManager } from "./windows";
@@ -18,7 +25,6 @@ import { SpaceSnapshotManager, assertWorkDir, collectGitChangedFiles } from "./s
 import { WriteGuard } from "./write-guard";
 import { openInEditor } from "./editor";
 import { saveClipboardImage } from "./clipboard-image";
-import { readProcessStats } from "./process-memory";
 import { listAuthSessions } from "./auth-sessions";
 import { isValidMcpName, syncSpaceMcpConfig, type McpServerConfig } from "./mcp";
 import type { NotificationCenter } from "./notifications";
@@ -41,6 +47,12 @@ export const MCP_STORE = "mcp-servers";
 export const PROVIDERS_STORE = "providers";
 export const LAYOUTS_STORE = "workspace-layouts";
 export const SETTINGS_STORE = "settings";
+/** Cache da varredura dos transcripts. Sem ele a primeira leitura volta a
+ *  custar meio minuto a cada abertura do painel. */
+export const AGENT_CACHE_STORE = "agent-activity-cache";
+/** Apelidos de agente, escolhidos por você. O transcript fica intacto: ele é o
+ *  registro do que o agente fez, e reescrever isso seria falsificar história. */
+export const AGENT_NAMES_STORE = "agent-names";
 /** Notificações dos agentes. Sobrevive ao fechar o app: o que perdi continua lá. */
 export const NOTIFICATIONS_STORE = "notifications";
 
@@ -114,6 +126,14 @@ export function createHandlers(deps: HandlerDeps): Handlers {
   };
 
   const notifications = deps.notifications;
+  /** Vive enquanto o app vive. Hidratado do disco na primeira chamada. */
+  let cacheDeAgentes: CacheDeVarredura | null = null;
+  /** Leitor ao vivo dos transcripts. Nasce na primeira chamada e só avança
+   *  quando o painel pede: fechado, ele não gasta CPU nenhuma. */
+  let aoVivo: AoVivo | null = null;
+  /** Uma varredura de `ps` serve todas as janelas por um tempo. Sem isto,
+   *  cada janela pagava 250ms de tabela de processos a cada 2 segundos. */
+  const leitorDeProcessos = criaLeitorDeProcessos();
 
   /** Grava o painel em disco e avisa todas as janelas. Uma coisa só, um lugar só. */
   const notifyChanged = (): void => {
@@ -421,7 +441,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         ? pty.allStats()
         : ((s) => (s ? [s] : []))(pty.stats(str(sessionId, "session_id")));
       // Uma leitura de `ps` cobre todas as sessões de uma vez.
-      const stats = await (deps.readMemory ?? readProcessStats)(base.map((s) => s.pid));
+      const stats = await (deps.readMemory ?? leitorDeProcessos)(base.map((s) => s.pid));
       return base.map((s) => ({
         ...s,
         memory_bytes: stats.memory[s.pid] ?? null,
@@ -545,6 +565,130 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       default: defaultShell(),
       git_bash: process.platform === "win32" ? findGitBash(process.env) : null,
     }),
+
+    /** Painel dos subagentes: quem trabalha em qual projeto e como está.
+     *  Lê os transcripts que o Claude Code já grava. Nada sai da máquina.
+     *  A primeira varredura é cara (são GB no disco); o cache em disco faz as
+     *  seguintes lerem só o que mudou. */
+    agent_activity: async ({ dias }) => {
+      const raizes = loadSpaces().flatMap((space) => {
+        if (!space.directory_name) return [];
+        return [{
+          espaco: space.name,
+          projectsDir: join(spaceRoot(space), "providers", "claude-code", "projects"),
+        }];
+      });
+      const cache = cacheDeAgentes ?? (cacheDeAgentes = new Map(
+        Object.entries(store.get<Record<string, never>>(AGENT_CACHE_STORE) ?? {}),
+      ) as CacheDeVarredura);
+      const r = await varre(raizes, { dias: typeof dias === "number" ? dias : undefined, cache });
+      if (r.lidos > 0) store.set(AGENT_CACHE_STORE, Object.fromEntries(cache));
+      return { ...r, resumo: resumo(r.subagentes) };
+    },
+
+    /** Eventos do grafo, ao vivo. `desde` é o relógio do último que o painel
+     *  já tem; a resposta traz só o que veio depois. Uma volta por chamada. */
+    agent_live_events: ({ desde }) => {
+      if (!aoVivo) {
+        aoVivo = new AoVivo({
+          raizes: () => loadSpaces().flatMap((space) => space.directory_name
+            ? [{ espaco: space.name, projectsDir: join(spaceRoot(space), "providers", "claude-code", "projects") }]
+            : []),
+        });
+      }
+      const volta = aoVivo.tick();
+      const corte = typeof desde === "number" ? desde : 0;
+      const todos = aoVivo.eventos();
+      return { eventos: todos.filter((e) => e.t > corte), fontes: volta.fontes, total: todos.length };
+    },
+
+    /** O mapa tipado dos espaços: entidades, ligações, hierarquia e tempo.
+     *  Sai do mesmo material que o painel de agentes já lê. */
+    espaco_mapa: async ({ dias }) => {
+      const espacos = loadSpaces();
+      const raizes = espacos.flatMap((space) => space.directory_name
+        ? [{ espaco: space.name, projectsDir: join(spaceRoot(space), "providers", "claude-code", "projects") }]
+        : []);
+      const cache = cacheDeAgentes ?? (cacheDeAgentes = new Map(
+        Object.entries(store.get<Record<string, never>>(AGENT_CACHE_STORE) ?? {}),
+      ) as CacheDeVarredura);
+      const varredura = await varre(raizes, { dias: typeof dias === "number" ? dias : undefined, cache });
+      if (varredura.lidos > 0) store.set(AGENT_CACHE_STORE, Object.fromEntries(cache));
+
+      const eventos = aoVivo ? aoVivo.eventos() : [];
+      const mapa = montaMapa({
+        ...montaDepsDoMapa({
+          espacos: espacos.map((e) => e.name),
+          subagentes: varredura.subagentes,
+          eventos,
+        }),
+        apelidos: store.get<Record<string, string>>(AGENT_NAMES_STORE) ?? {},
+      });
+      // `porId` é um Map e não atravessa o IPC: vai como lista.
+      const { porId, ...resto } = mapa;
+      return {
+        ...resto,
+        janela: janelaDoTempo(mapa),
+        mencoes: mencoesNaoLigadas(mapa),
+        total: porId.size,
+      };
+    },
+
+    /** Apelido do agente. Nome vazio apaga o apelido e devolve a tarefa. */
+    agente_renomear: ({ id, nome }) => {
+      const chave = str(id, "id");
+      const atuais = store.get<Record<string, string>>(AGENT_NAMES_STORE) ?? {};
+      const limpo = typeof nome === "string" ? nome.trim().slice(0, 120) : "";
+      if (limpo) atuais[chave] = limpo;
+      else delete atuais[chave];
+      store.set(AGENT_NAMES_STORE, atuais);
+      return { id: chave, nome: limpo || null };
+    },
+
+    /** Passa a tarefa para outro shell: o texto entra no terminal dele.
+     *  Quem decide o que fazer com ele continua sendo o agente de lá. */
+    shell_passar_tarefa: ({ sessionId, texto }) => {
+      const destino = str(sessionId, "session_id");
+      const corpo = String(texto ?? "").trim();
+      if (!corpo) throw new Error("texto vazio");
+      pty.write(destino, `${corpo}\n`);
+      return { entregue: destino };
+    },
+
+    /** A fila única: pergunta travando agente, aviso novo e shell calado. */
+    inbox_fila: () => {
+      const espacos = loadSpaces();
+      const nomes = Object.fromEntries(espacos.map((e) => [e.id, e.name]));
+      const ui = store.get<{ sessions?: Array<{ id: string; title?: string; space_id?: string; harness_running?: boolean }> }>("ui-state");
+      const porSessao = new Map(pty.allStats().map((s) => [s.session_id, s.last_output_at ?? null]));
+      const sessoes: EntradaDeSessao[] = (ui?.sessions ?? []).map((s) => ({
+        id: s.id,
+        titulo: s.title ?? s.id,
+        espaco_id: s.space_id ?? null,
+        harness_running: s.harness_running === true,
+        ultimo_output: porSessao.get(s.id) ?? null,
+      }));
+      return montaFila({ notificacoes: notifications?.list() ?? [], sessoes, espacos: nomes });
+    },
+
+    /** Tokens e custo, somados do que o leitor ao vivo já contou. */
+    agent_custos: () => {
+      if (!aoVivo) return { total: null, porAgente: {}, porSessao: {} };
+      aoVivo.tick();
+      return aoVivo.custos();
+    },
+
+    /** Monitores do seletor de "onde aparece a pergunta". O rótulo traz o
+     *  tamanho porque o id sozinho não diz nada a quem olha. */
+    display_options: () => {
+      const principal = screen.getPrimaryDisplay().id;
+      return screen.getAllDisplays().map((d) => ({
+        id: d.id,
+        primary: d.id === principal,
+        width: d.size.width,
+        height: d.size.height,
+      }));
+    },
 
     /** Erros do renderer chegam aqui e saem no terminal do `electron-vite dev`. */
     log_front: ({ level, message }) => {

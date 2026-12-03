@@ -10,6 +10,8 @@ import { Sidebar } from "./features/sessions/Sidebar";
 import { applyShortcut, shortcutFromKey } from "./features/sessions/shortcuts";
 import { SessionBar } from "./features/sessions/SessionBar";
 import SettingsView from "./features/settings/SettingsView";
+import AgentsDashboard from "./features/agents/AgentsDashboard";
+import EspacosView from "./features/espacos/EspacosView";
 import { QuickSearchModal } from "./features/sessions/QuickSearchModal";
 import { bridge } from "./bridge";
 import { UpdateNotice } from "./features/updates/UpdateNotice";
@@ -54,6 +56,8 @@ function MainApp() {
   const [settingsTab, setSettingsTab] = useState<"providers" | "spaces" | "terminal">("providers");
   const [initialCreateSpace, setInitialCreateSpace] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
+  const [agentsOpen, setAgentsOpen] = useState(false);
+  const [espacosOpen, setEspacosOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try { return localStorage.getItem("multishell.sidebarCollapsed") === "true"; } catch { return false; }
   });
@@ -184,6 +188,26 @@ function MainApp() {
 
       <footer className="app-statusbar">
         <div className="statusbar-left">
+          <button
+            type="button"
+            className="status-link"
+            data-testid="status-espacos"
+            title={t("espacos.open")}
+            onClick={() => setEspacosOpen(true)}
+          >
+            {t("espacos.open")}
+          </button>
+          <span className="status-sep">/</span>
+          <button
+            type="button"
+            className="status-link"
+            data-testid="status-agents"
+            title={t("agents.open")}
+            onClick={() => setAgentsOpen(true)}
+          >
+            {t("agents.open")}
+          </button>
+          <span className="status-sep">/</span>
           <span className="status-item" data-testid="status-terminals">
             {liveSessions.length} {liveSessions.length === 1 ? "terminal" : "terminais"}
             {exitedSessions.length > 0 && ` (${exitedSessions.length} encerrado${exitedSessions.length > 1 ? "s" : ""})`}
@@ -216,6 +240,8 @@ function MainApp() {
       </footer>
 
       <NotificationsPanel />
+      <AgentsDashboard open={agentsOpen} onClose={() => setAgentsOpen(false)} />
+      <EspacosView open={espacosOpen} onClose={() => setEspacosOpen(false)} />
       <SettingsView open={settingsOpen} initialTab={settingsTab} initialCreateSpace={initialCreateSpace} onClose={closeSettings} />
       <QuickSearchModal open={searchModalOpen} onClose={() => setSearchModalOpen(false)} />
       {migration && (
