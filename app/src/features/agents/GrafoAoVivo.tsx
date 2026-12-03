@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { forceCenter, forceLink, forceManyBody, forceSimulation, type Simulation } from "d3-force";
 import { invoke } from "../../bridge";
 import type { Aresta, EventosAoVivo, Evento, No } from "../../types";
-import { montaGrafo, vivosPorProjeto } from "./grafo";
+import { filtraEventos, montaGrafo, opcoesDoFiltro, vivosPorProjeto } from "./grafo";
 import { intervaloVisivel } from "../terminal/relogio";
 
 /** De quanto em quanto tempo o painel pede o que houve de novo. */
@@ -25,6 +25,8 @@ export default function GrafoAoVivo({ ativo }: Props) {
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [projeto, setProjeto] = useState(TODOS);
+  const [sessao, setSessao] = useState(TODOS);
+  const [grupo, setGrupo] = useState(TODOS);
   const [fontes, setFontes] = useState(0);
   const [, redesenha] = useState(0);
   const cursor = useRef(0);
@@ -51,15 +53,20 @@ export default function GrafoAoVivo({ ativo }: Props) {
     return () => { vivo = false; para(); };
   }, [ativo]);
 
-  const projetos = useMemo(
-    () => [...new Set(eventos.map((e) => e.projeto))].filter(Boolean).sort(),
-    [eventos],
-  );
+  const opcoes = useMemo(() => opcoesDoFiltro(eventos, { projeto, sessao }), [eventos, projeto, sessao]);
 
   const visiveis = useMemo(
-    () => (projeto === TODOS ? eventos : eventos.filter((e) => e.projeto === projeto)),
-    [eventos, projeto],
+    () => filtraEventos(eventos, { projeto, sessao, grupo }),
+    [eventos, projeto, sessao, grupo],
   );
+
+  // A sessão e o grupo escolhidos podem não existir no projeto novo: voltam a "todos".
+  const trocaProjeto = (p: string) => {
+    const o = opcoesDoFiltro(eventos, { projeto: p });
+    if (!o.sessoes.some((s) => s.id === sessao)) setSessao(TODOS);
+    if (!o.grupos.includes(grupo)) setGrupo(TODOS);
+    setProjeto(p);
+  };
 
   const grafo = useMemo(() => montaGrafo(visiveis, Date.now()), [visiveis]);
   const vivos = useMemo(() => vivosPorProjeto(grafo), [grafo]);
@@ -97,9 +104,25 @@ export default function GrafoAoVivo({ ativo }: Props) {
       <div className="agents-filters">
         <label>
           {t("filters.project")}
-          <select value={projeto} onChange={(e) => setProjeto(e.target.value)}>
+          <select value={projeto} onChange={(e) => trocaProjeto(e.target.value)}>
             <option value={TODOS}>{t("filters.all")}</option>
-            {projetos.map((p) => <option key={p} value={p}>{p}</option>)}
+            {opcoes.projetos.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </label>
+        <label>
+          {t("filters.session")}
+          <select value={sessao} onChange={(e) => setSessao(e.target.value)}>
+            <option value={TODOS}>{t("filters.allSessions")}</option>
+            {opcoes.sessoes.map((s) => (
+              <option key={s.id} value={s.id}>{projeto === TODOS ? `${s.nome} · ${s.projeto}` : s.nome}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t("filters.group")}
+          <select value={grupo} onChange={(e) => setGrupo(e.target.value)}>
+            <option value={TODOS}>{t("filters.all")}</option>
+            {opcoes.grupos.map((g) => <option key={g} value={g}>{g}</option>)}
           </select>
         </label>
         <span className="grafo-vivo" data-testid="grafo-fontes">{t("live.sources", { n: fontes })}</span>

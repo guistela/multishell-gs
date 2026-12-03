@@ -10,6 +10,9 @@
     "all": "Todos",
     "space": "Espaço",
     "project": "Projeto",
+    "session": "Sessão",
+    "allSessions": "Todas as sessões",
+    "group": "Grupo de agentes",
     "status": "Estado"
   },
   "status": {

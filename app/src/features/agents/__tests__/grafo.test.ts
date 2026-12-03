@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { montaGrafo, OCIOSO_MS, rotulo, tipoDoNo, vivosPorProjeto } from "../grafo";
+import { filtraEventos, montaGrafo, OCIOSO_MS, opcoesDoFiltro, rotulo, tipoDoNo, vivosPorProjeto } from "../grafo";
 import type { Evento } from "../../../types";
 
 const T = 1_800_000_000_000;
@@ -88,5 +88,64 @@ describe("vivosPorProjeto", () => {
       { projeto: "peers-deck", vivos: 1, agentes: 1 },
       { projeto: "insanos-app", vivos: 0, agentes: 1 },
     ]);
+  });
+});
+
+describe("filtraEventos", () => {
+  const evs: Evento[] = [
+    { ...ev("dono", "sessao:s1", "pediu", "arruma o login"), sessao: "s1", projeto: "peers-deck" },
+    { ...ev("ag:a1", "arq:x.ts", "editou"), sessao: "s1", projeto: "peers-deck", grupo: "Explore" },
+    { ...ev("ag:a2", "arq:y.ts", "editou"), sessao: "s2", projeto: "insanos", grupo: "dev-senior" },
+  ];
+
+  it("filtro vazio devolve tudo: todas as sessões juntas", () => {
+    expect(filtraEventos(evs, {})).toHaveLength(3);
+  });
+
+  it("por sessão", () => {
+    expect(filtraEventos(evs, { sessao: "s2" }).map((e) => e.de)).toEqual(["ag:a2"]);
+  });
+
+  it("por projeto", () => {
+    expect(filtraEventos(evs, { projeto: "peers-deck" })).toHaveLength(2);
+  });
+
+  it("por grupo de agentes: só os eventos daquele tipo de agente", () => {
+    expect(filtraEventos(evs, { grupo: "Explore" }).map((e) => e.de)).toEqual(["ag:a1"]);
+  });
+
+  it("os filtros se somam", () => {
+    expect(filtraEventos(evs, { projeto: "insanos", grupo: "Explore" })).toEqual([]);
+  });
+});
+
+describe("opcoesDoFiltro", () => {
+  const evs: Evento[] = [
+    { ...ev("dono", "sessao:s1", "pediu", "arruma o login do app", T), sessao: "s1", projeto: "peers-deck" },
+    { ...ev("ag:a1", null, "rodou", "", T + 10), sessao: "s1", projeto: "peers-deck", grupo: "Explore" },
+    { ...ev("ag:a2", null, "rodou", "", T + 50), sessao: "s2", projeto: "insanos", grupo: "dev-senior" },
+    { ...ev("ag:a3", null, "rodou", "", T + 60), sessao: "s2", projeto: "insanos", grupo: "Explore" },
+  ];
+
+  it("lista projetos e grupos sem repetir, em ordem", () => {
+    const o = opcoesDoFiltro(evs, {});
+    expect(o.projetos).toEqual(["insanos", "peers-deck"]);
+    expect(o.grupos).toEqual(["dev-senior", "Explore"]);
+  });
+
+  it("sessões: a mais recente primeiro, com o primeiro pedido como nome", () => {
+    const o = opcoesDoFiltro(evs, {});
+    expect(o.sessoes.map((s) => s.id)).toEqual(["s2", "s1"]);
+    expect(o.sessoes[1]).toMatchObject({ projeto: "peers-deck", nome: "arruma o login do app" });
+  });
+
+  it("sessão sem pedido lido usa o id curto", () => {
+    expect(opcoesDoFiltro(evs, {}).sessoes[0].nome).toBe("s2");
+  });
+
+  it("com projeto escolhido, só as sessões e grupos dele", () => {
+    const o = opcoesDoFiltro(evs, { projeto: "peers-deck" });
+    expect(o.sessoes.map((s) => s.id)).toEqual(["s1"]);
+    expect(o.grupos).toEqual(["Explore"]);
   });
 });

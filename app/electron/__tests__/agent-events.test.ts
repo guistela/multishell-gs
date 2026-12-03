@@ -31,6 +31,16 @@ const doAg = (type: string, content: unknown, extra: Record<string, unknown> = {
   ({ type, timestamp: T, message: { content, ...extra } });
 
 describe("doAgente", () => {
+  // O grupo é o tipo do agente (Explore, dev-senior…). O grafo filtra por ele.
+  it("todo evento do agente leva o grupo dele", () => {
+    const run = novoRun("ag1", { agentType: "dev-senior", description: "Arruma o modal" });
+    const ev = [
+      ...doAgente(doAg("user", [{ type: "text", text: "faça isso" }]), run, ctx),
+      ...doAgente(doAg("assistant", [{ type: "tool_use", name: "Edit", input: { file_path: `${ctx.raiz}/a.ts` } }]), run, ctx),
+    ];
+    expect(ev.map((e) => e.grupo)).toEqual(["dev-senior", "dev-senior"]);
+  });
+
   it("o primeiro turno do agente é a delegação da sessão para ele", () => {
     const run = novoRun("ag1", { agentType: "dev-senior", description: "Arruma o modal" });
     const ev = doAgente(doAg("user", [{ type: "text", text: "faça isso" }]), run, ctx);
