@@ -25,6 +25,7 @@ vi.mock("@xterm/xterm", () => ({
   },
 }));
 vi.mock("@xterm/addon-fit", () => ({ FitAddon: class { fit() {} } }));
+vi.mock("@xterm/addon-webgl", () => ({ WebglAddon: class { onContextLoss() { return { dispose() {} }; } dispose() {} } }));
 vi.mock("@xterm/xterm/css/xterm.css", () => ({}));
 
 import { RESUME_TIMEOUT_MS, Terminal, parseOsc7 } from "../Terminal";

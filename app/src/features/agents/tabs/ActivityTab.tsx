@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type SessionMetrics } from "../../../api";
 import { useAppStore } from "../../../store";
+import { intervaloVisivel } from "../../terminal/relogio";
 
 /** Bytes em unidade legível. Sem casas decimais além de uma: é telemetria, não contabilidade. */
 export function formatBytes(bytes: number): string {
@@ -55,11 +56,10 @@ export function ActivityTab() {
         if (active) setError(err?.message || String(err));
       }
     };
-    void load();
-    const timer = setInterval(load, REFRESH_MS);
+    const para = intervaloVisivel(() => void load(), REFRESH_MS);
     return () => {
       active = false;
-      clearInterval(timer);
+      para();
     };
   }, []);
 

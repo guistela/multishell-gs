@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { intervaloVisivel } from "./relogio";
 
 /**
  * Estado do agente deduzido do fluxo do PTY. Enquanto o harness trabalha ele
@@ -100,9 +101,7 @@ export function useAgentStates(sessions: Array<{ id: string; harness_running: bo
       const novo = calcula(sessions, Date.now());
       if (!igual(atual.current, novo)) setEstados(novo);
     };
-    confere();
-    const timer = setInterval(confere, TICK_MS);
-    return () => clearInterval(timer);
+    return intervaloVisivel(confere, TICK_MS);
     // `chave` resume as sessões: o array muda de identidade a cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave]);
@@ -125,10 +124,8 @@ export function useAgentState(sessionId: string, harnessRunning: boolean): Agent
       const novo = agentState(sessionId, harnessRunning);
       if (atual.current !== novo) setEstado(novo);
     };
-    confere();
-    if (!harnessRunning) return;
-    const timer = setInterval(confere, TICK_MS);
-    return () => clearInterval(timer);
+    if (!harnessRunning) { confere(); return; }
+    return intervaloVisivel(confere, TICK_MS);
   }, [sessionId, harnessRunning]);
 
   return estado;

@@ -4,6 +4,7 @@ import { forceCenter, forceLink, forceManyBody, forceSimulation, type Simulation
 import { invoke } from "../../bridge";
 import type { Aresta, EventosAoVivo, Evento, No } from "../../types";
 import { montaGrafo, vivosPorProjeto } from "./grafo";
+import { intervaloVisivel } from "../terminal/relogio";
 
 /** De quanto em quanto tempo o painel pede o que houve de novo. */
 export const INTERVALO_MS = 1500;
@@ -46,9 +47,8 @@ export default function GrafoAoVivo({ ativo }: Props) {
         if (vivo) setErro((e as Error).message);
       }
     };
-    void busca();
-    const id = setInterval(() => void busca(), INTERVALO_MS);
-    return () => { vivo = false; clearInterval(id); };
+    const para = intervaloVisivel(() => void busca(), INTERVALO_MS);
+    return () => { vivo = false; para(); };
   }, [ativo]);
 
   const projetos = useMemo(
