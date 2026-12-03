@@ -15,6 +15,8 @@ export interface Evento {
   x: string;
   sessao: string;
   projeto: string;
+  /** Tipo do agente (Explore, dev-senior…). Só nos eventos de subagente. */
+  grupo?: string;
 }
 
 /** De onde o evento veio. O transcript não guarda nada disso. */
@@ -89,14 +91,14 @@ export function doAgente(o: Linha, run: Run, ctx: ContextoDoGrafo): Evento[] {
   const eu = `ag:${run.id}`;
   const ev: Evento[] = [];
   const poe = (k: TipoEvento, para: string | null, x: unknown) =>
-    ev.push({ t, k, de: eu, para, x: curto(x), sessao: ctx.sessao, projeto: ctx.projeto });
+    ev.push({ t, k, de: eu, para, x: curto(x), sessao: ctx.sessao, projeto: ctx.projeto, grupo: run.ag });
 
   const c = o.message?.content;
 
   // O primeiro turno dele é a sessão entregando a tarefa.
   if (o.type === "user" && run.t0 === null) {
     run.t0 = t;
-    ev.push({ t, k: "delegou", de: `sessao:${ctx.sessao}`, para: eu, x: run.desc, sessao: ctx.sessao, projeto: ctx.projeto });
+    ev.push({ t, k: "delegou", de: `sessao:${ctx.sessao}`, para: eu, x: run.desc, sessao: ctx.sessao, projeto: ctx.projeto, grupo: run.ag });
   }
 
   if (o.type === "assistant" && Array.isArray(c)) {

@@ -57,6 +57,42 @@ describe("GrafoAoVivo", () => {
     await waitFor(() => expect(screen.queryByText("do peers")).toBeNull());
   });
 
+  it("filtra por sessão", async () => {
+    invokeMock.mockImplementation(async () => resposta([
+      ev({ k: "pediu", de: "dono", para: "sessao:s1", x: "pedido da um" }),
+      ev({ k: "pediu", de: "dono", para: "sessao:s2", x: "pedido da dois", sessao: "s2" }),
+    ]));
+    render(<GrafoAoVivo ativo />);
+    await screen.findByText("pedido da dois");
+    fireEvent.change(screen.getByRole("combobox", { name: /sessão/i }), { target: { value: "s1" } });
+    await waitFor(() => expect(within(screen.getByTestId("grafo-feed")).queryByText("pedido da dois")).toBeNull());
+    expect(within(screen.getByTestId("grafo-feed")).getByText("pedido da um")).toBeInTheDocument();
+  });
+
+  it("filtra por grupo de agentes", async () => {
+    invokeMock.mockImplementation(async () => resposta([
+      ev({ x: "do explore", grupo: "Explore" }),
+      ev({ x: "do dev", de: "ag:a2", grupo: "dev-senior", k: "rodou", para: null }),
+    ]));
+    render(<GrafoAoVivo ativo />);
+    await screen.findByText("do dev");
+    fireEvent.change(screen.getByRole("combobox", { name: /grupo/i }), { target: { value: "Explore" } });
+    await waitFor(() => expect(screen.queryByText("do dev")).toBeNull());
+  });
+
+  it("trocar de projeto limpa a sessão de outro projeto", async () => {
+    invokeMock.mockImplementation(async () => resposta([
+      ev({ x: "do peers" }),
+      ev({ x: "do insanos", projeto: "insanos-app", sessao: "s9", de: "ag:a2", para: null, k: "rodou" }),
+    ]));
+    render(<GrafoAoVivo ativo />);
+    await screen.findByText("do insanos");
+    fireEvent.change(screen.getByRole("combobox", { name: /sessão/i }), { target: { value: "s9" } });
+    fireEvent.change(screen.getByRole("combobox", { name: /projeto/i }), { target: { value: "peers-deck" } });
+    await waitFor(() => expect(screen.getByText("do peers")).toBeInTheDocument());
+    expect((screen.getByRole("combobox", { name: /sessão/i }) as HTMLSelectElement).value).toBe("");
+  });
+
   it("conta os agentes vivos por projeto", async () => {
     invokeMock.mockImplementation(async () => resposta([
       ev({ k: "delegou", de: "sessao:s1", para: "ag:a1", x: "Arruma o modal" }),

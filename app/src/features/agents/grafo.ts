@@ -76,3 +76,37 @@ export function vivosPorProjeto(g: Grafo): Array<{ projeto: string; vivos: numbe
   }
   return [...m.values()].sort((a, b) => b.vivos - a.vivos || b.agentes - a.agentes);
 }
+
+/** Recorte do grafo. Campo vazio = todos. Os campos se somam. */
+export interface Filtro { projeto?: string; sessao?: string; grupo?: string }
+
+export function filtraEventos(eventos: Evento[], f: Filtro): Evento[] {
+  return eventos.filter((e) =>
+    (!f.projeto || e.projeto === f.projeto) &&
+    (!f.sessao || e.sessao === f.sessao) &&
+    (!f.grupo || e.grupo === f.grupo));
+}
+
+export interface OpcaoSessao { id: string; projeto: string; nome: string; ultimo: number }
+
+const emOrdem = (l: Iterable<string>) => [...new Set(l)].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+
+/** O que cada seletor oferece. Sessões e grupos seguem o projeto escolhido;
+ *  os grupos seguem também a sessão. A sessão leva o nome do primeiro pedido. */
+export function opcoesDoFiltro(eventos: Evento[], f: Filtro): { projetos: string[]; sessoes: OpcaoSessao[]; grupos: string[] } {
+  const doProjeto = f.projeto ? eventos.filter((e) => e.projeto === f.projeto) : eventos;
+  const sessoes = new Map<string, OpcaoSessao>();
+  for (const e of doProjeto) {
+    const s = sessoes.get(e.sessao) ?? { id: e.sessao, projeto: e.projeto, nome: "", ultimo: e.t };
+    if (!s.nome && e.k === "pediu" && e.x) s.nome = e.x.slice(0, 48);
+    s.ultimo = Math.max(s.ultimo, e.t);
+    sessoes.set(e.sessao, s);
+  }
+  for (const s of sessoes.values()) s.nome ||= s.id.slice(0, 8);
+  const daSessao = f.sessao ? doProjeto.filter((e) => e.sessao === f.sessao) : doProjeto;
+  return {
+    projetos: emOrdem(eventos.map((e) => e.projeto)),
+    sessoes: [...sessoes.values()].sort((a, b) => b.ultimo - a.ultimo),
+    grupos: emOrdem(daSessao.map((e) => e.grupo ?? "")),
+  };
+}

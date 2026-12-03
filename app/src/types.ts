@@ -148,6 +148,8 @@ export interface Evento {
   x: string;
   sessao: string;
   projeto: string;
+  /** Tipo do agente (Explore, dev-senior…). Só nos eventos de subagente. */
+  grupo?: string;
 }
 
 export type TipoNo = "dono" | "sessao" | "agente" | "arquivo";
